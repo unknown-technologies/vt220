@@ -318,6 +318,11 @@ void CMConnect(CM* self, int id)
 	CMCONN* con = &self->connections[id];
 	VT220* vt = SPFGetVT(&self->spf);
 
+	if(self->current_connection == id) {
+		CMSetVisible(self, 0);
+		return;
+	}
+
 	CMDisconnect(self);
 
 	self->current_connection = id;
