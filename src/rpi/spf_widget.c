@@ -22,6 +22,9 @@ void SPFDrawWidget(SPFWidget* widget)
 		case SPF_WIDGET_INPUT_STR:
 			SPFDrawInputStr((SPFInputStr*) widget);
 			break;
+		case SPF_WIDGET_INPUT_PWD:
+			SPFDrawInputPwd((SPFInputPwd*) widget);
+			break;
 		case SPF_WIDGET_INPUT_DEC:
 			SPFDrawInputDec((SPFInputDec*) widget);
 			break;
@@ -157,6 +160,8 @@ bool SPFProcessWidget(SPFWidget* widget, u16 key)
 			return SPFProcessCheckbox((SPFCheckbox*) widget, key);
 		case SPF_WIDGET_INPUT_STR:
 			return SPFProcessInputStr((SPFInputStr*) widget, key);
+		case SPF_WIDGET_INPUT_PWD:
+			return SPFProcessInputPwd((SPFInputPwd*) widget, key);
 		case SPF_WIDGET_INPUT_DEC:
 			return SPFProcessInputDec((SPFInputDec*) widget, key);
 		case SPF_WIDGET_INPUT_CHR:
@@ -179,6 +184,9 @@ void SPFFocusWidget(SPFWidget* widget)
 		case SPF_WIDGET_INPUT_STR:
 			SPFFocusInputStr((SPFInputStr*) widget);
 			break;
+		case SPF_WIDGET_INPUT_PWD:
+			SPFFocusInputPwd((SPFInputPwd*) widget);
+			break;
 		case SPF_WIDGET_INPUT_DEC:
 			SPFFocusInputDec((SPFInputDec*) widget);
 			break;
@@ -198,6 +206,7 @@ bool SPFCanFocusWidget(SPFWidget* widget)
 	switch(widget->type) {
 		case SPF_WIDGET_CHECKBOX:
 		case SPF_WIDGET_INPUT_STR:
+		case SPF_WIDGET_INPUT_PWD:
 		case SPF_WIDGET_INPUT_DEC:
 		case SPF_WIDGET_INPUT_CHR:
 			return true;

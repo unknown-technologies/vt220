@@ -21,8 +21,9 @@
 #define SPF_WIDGET_INPUT_STR	1
 #define SPF_WIDGET_INPUT_DEC	2
 #define SPF_WIDGET_INPUT_CHR	3
-#define SPF_WIDGET_LABEL	4
-#define SPF_WIDGET_DYNAMIC_LBL	5
+#define SPF_WIDGET_INPUT_PWD	4
+#define SPF_WIDGET_LABEL	5
+#define SPF_WIDGET_DYNAMIC_LBL	6
 
 #define SPF_LABEL_NORMAL	0
 #define SPF_LABEL_BOLD		_BV(0)
@@ -55,6 +56,16 @@ struct SPFInputStr {
 	SPFWidget	widget;
 	char*		string;
 	void		(*callback)(SPFInputStr* self);
+	int		max_len;
+	int		len;
+	int		cursor;
+};
+
+typedef struct SPFInputPwd SPFInputPwd;
+struct SPFInputPwd {
+	SPFWidget	widget;
+	char*		string;
+	void		(*callback)(SPFInputPwd* self);
 	int		max_len;
 	int		len;
 	int		cursor;
@@ -548,6 +559,36 @@ static inline char* SPFGetInputStrString(SPFInputStr* self)
 }
 
 static inline void SPFSetInputStrString(SPFInputStr* self, char* string)
+{
+	ASSERT(self);
+
+	self->string = string;
+
+	/* panel can be NULL if the widget is not yet on a panel */
+	SPFPanel* panel = SPFGetWidgetPanel(&self->widget);
+	if(panel) {
+		SPFRepaint(SPFGet(panel));
+	}
+}
+
+/******************************************************************************/
+/* Input (password) routines                                                  */
+/******************************************************************************/
+void	SPFCreateInputPwd(SPFInputPwd* self, unsigned int id, unsigned int line,
+		unsigned int col, char* string, int len,
+		void (*callback)(SPFInputPwd*));
+void	SPFDrawInputPwd(SPFInputPwd* self);
+void	SPFFocusInputPwd(SPFInputPwd* self);
+bool	SPFProcessInputPwd(SPFInputPwd* self, u16 key);
+
+static inline char* SPFGetInputPwdString(SPFInputPwd* self)
+{
+	ASSERT(self);
+
+	return self->string;
+}
+
+static inline void SPFSetInputPwdString(SPFInputPwd* self, char* string)
 {
 	ASSERT(self);
 
