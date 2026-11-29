@@ -112,6 +112,9 @@ void CMSetupMenuProcess(SPFPanel* self, u16 key)
 						case 2:
 							CMiCreateSystemConfigMenu(cm);
 							break;
+						case 3:
+							CMiCreateKeyManagementMenu(cm);
+							break;
 						case 4:
 							CMiCreateDiagnosticsMenu(cm);
 							break;

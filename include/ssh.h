@@ -29,6 +29,13 @@ typedef struct {
 	unsigned char*	hostkey_hash;
 	size_t		hostkey_len;
 
+	const char*	private_key;
+	const char*	public_key;
+
+	ssh_key		pubkey;
+	ssh_key		privkey;
+	enum ssh_keytypes_e key_type;
+
 	void		(*rx)(void* userdata, unsigned char c);
 	bool		(*rxe)(void* userdata);
 	int		(*hostkey)(void* userdata, unsigned char* key, int len);
@@ -41,6 +48,7 @@ void	SSHConnect(SSH* self, const char* hostname, int port, const char* username)
 void	SSHDisconnect(SSH* self);
 bool	SSHIsConnected(SSH* self);
 void	SSHSetUserData(SSH* self, void* userdata);
+void	SSHSetKey(SSH* self, enum ssh_keytypes_e type, const char* private_key, const char* public_key);
 
 void	SSHSend(SSH* self, unsigned char c);
 void	SSHBreak(SSH* self);
@@ -50,5 +58,7 @@ void	SSHPoll(SSH* self);
 void	SSHRxString(SSH* self, const char* s);
 void	SSHRxUnixString(SSH* self, const char* s);
 void	SSHRxError(SSH* self, const char* what, const char* msg);
+
+bool	SSHGenerateKey(char* passphrase, char** private_key, char** public_key);
 
 #endif

@@ -125,6 +125,16 @@ void CMLoadState(CM* cm)
 					CMSetAutoConnect(cm, hdr.autoconnect);
 				}
 				cm->flags = hdr.flags;
+
+				/* now try to load an SSH key */
+				CMKEY key;
+				if(fread(&key, sizeof(CMKEY), 1, file) == 1) {
+					key.public_key[sizeof(key.public_key) - 1] = 0;
+					key.private_key[sizeof(key.private_key) - 1] = 0;
+					memcpy(&cm->ssh_key, &key, sizeof(CMKEY));
+				} else {
+					printf("[CM] failed to load SSH key\n");
+				}
 			} else {
 				printf("[CM] failed to read config file\n");
 				free(conns);
@@ -209,6 +219,11 @@ void CMSaveState(const CM* cm)
 	}
 
 	if(!write_all(file, cm->connections, cm->connections_cnt * sizeof(CMCONN))) {
+		printf("[CM] failed to write config file: %s\n", strerror(errno));
+		goto error;
+	}
+
+	if(!write_all(file, &cm->ssh_key, sizeof(CMKEY))) {
 		printf("[CM] failed to write config file: %s\n", strerror(errno));
 		goto error;
 	}

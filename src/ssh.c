@@ -21,13 +21,16 @@
 #define	STATE_CONNECTING	1
 #define	STATE_SERVER_PUBKEY	2
 #define	STATE_AUTH_NONE		3
-#define	STATE_AUTH_PASS_INPUT	4
-#define	STATE_AUTH_PASSWORD	5
-#define	STATE_CHANNEL_NEW	6
-#define	STATE_CHANNEL_OPEN	7
-#define	STATE_PTY_REQUEST	8
-#define	STATE_SHELL_REQUEST	9
-#define	STATE_CONNECTED		10
+#define	STATE_AUTH_KEY_CHECK	4
+#define	STATE_AUTH_KEY_INPUT	5
+#define	STATE_AUTH_KEY		6
+#define	STATE_AUTH_PASS_INPUT	7
+#define	STATE_AUTH_PASSWORD	8
+#define	STATE_CHANNEL_NEW	9
+#define	STATE_CHANNEL_OPEN	10
+#define	STATE_PTY_REQUEST	11
+#define	STATE_SHELL_REQUEST	12
+#define	STATE_CONNECTED		13
 
 static const unsigned char pty_modes[] = {
 };
@@ -98,6 +101,16 @@ void SSHDisconnect(SSH* self)
 		ssh_clean_pubkey_hash(&self->hostkey_hash);
 	}
 
+	if(self->pubkey) {
+		ssh_key_free(self->pubkey);
+		self->pubkey = NULL;
+	}
+
+	if(self->privkey) {
+		ssh_key_free(self->privkey);
+		self->privkey = NULL;
+	}
+
 	if(self->session) {
 		if(self->state != STATE_DISCONNECTED) {
 			if(self->pty) {
@@ -120,6 +133,13 @@ void SSHDisconnect(SSH* self)
 void SSHSetUserData(SSH* self, void* userdata)
 {
 	self->userdata = userdata;
+}
+
+void SSHSetKey(SSH* self, enum ssh_keytypes_e type, const char* private_key, const char* public_key)
+{
+	self->key_type = type;
+	self->private_key = private_key;
+	self->public_key = public_key;
 }
 
 void SSHRxString(SSH* self, const char* s)
@@ -180,6 +200,32 @@ void SSHSend(SSH* self, unsigned char c)
 					} else {
 						ssh_clean_pubkey_hash(&self->hostkey_hash);
 						SSHDisconnect(self);
+					}
+					break;
+			}
+			break;
+		case STATE_AUTH_KEY_INPUT:
+			switch(c) {
+				case VTCTRL('U'):
+					memset(self->input_buffer, 0, BUFFER_SIZE);
+					self->input_end = 0;
+					break;
+				case DEL:
+				case BS:
+					if(self->input_end > 0) {
+						self->input_buffer[--self->input_end] = 0;
+					}
+					break;
+				case CR:
+				case LF:
+					SSHRxString(self, "\r\n");
+					self->state = STATE_AUTH_KEY;
+					break;
+				default:
+					/* full 8bit input is allowed here */
+					if(((c >= 0x20 && c < 0x7F) || (c >= 0x9F && c < 0xFF))
+							&& (self->input_end + 1 < BUFFER_SIZE)) {
+						self->input_buffer[self->input_end++] = c;
 					}
 					break;
 			}
@@ -381,18 +427,192 @@ void SSHPoll(SSH* self)
 					return;
 				case SSH_AUTH_DENIED:
 				case SSH_AUTH_PARTIAL: {
+					int methods = ssh_userauth_list(self->session, NULL);
+					if(methods & SSH_AUTH_METHOD_PUBLICKEY) {
+#ifdef DEBUG
+						printf("[SSH] trying public key authentication\n");
+#endif
+						self->state = STATE_AUTH_KEY_CHECK;
+					} else if(methods & SSH_AUTH_METHOD_PASSWORD) {
+#ifdef DEBUG
+						printf("[SSH] trying password authentication\n");
+#endif
+						self->state = STATE_AUTH_PASS_INPUT;
+						memset(self->input_buffer, 0, BUFFER_SIZE);
+						self->input_end = 0;
+
+						SSHRxString(self, "Password: ");
+					} else {
+						SSHRxString(self, "No supported authentication methods\r\n");
+						SSHDisconnect(self);
+					}
+					break;
+				}
+				case SSH_AUTH_AGAIN:
+					break;
+			}
+			break;
+		case STATE_AUTH_KEY_CHECK:
+			/* try to authenticate with given public key if we have one, otherwise skip to password auth */
+			if(!self->public_key || !self->private_key) {
+				/* no keypair was provided, use next authentication method */
+				int methods = ssh_userauth_list(self->session, NULL);
+				if(methods & SSH_AUTH_METHOD_PASSWORD) {
+#ifdef DEBUG
+					printf("[SSH] trying password authentication\n");
+#endif
 					self->state = STATE_AUTH_PASS_INPUT;
 					memset(self->input_buffer, 0, BUFFER_SIZE);
 					self->input_end = 0;
+
+					SSHRxString(self, "Password: ");
+				} else {
+					SSHRxString(self, "No supported authentication methods\r\n");
+					SSHDisconnect(self);
+				}
+			} else {
+				if(!self->pubkey) {
+					/* do this only once */
+					result = ssh_pki_import_pubkey_base64(self->public_key, self->key_type, &self->pubkey);
+					if(result == SSH_ERROR) {
+						SSHRxString(self, "Failed to decode public key\r\n");
+						SSHDisconnect(self);
+						return;
+					}
+				}
+
+				result = ssh_userauth_try_publickey(self->session, NULL, self->pubkey);
+				if(result != SSH_AUTH_AGAIN) {
+					/* this key is no longer needed */
+					ssh_key_free(self->pubkey);
+					self->pubkey = NULL;
+				}
+				switch(result) {
+					case SSH_AUTH_SUCCESS:
+#ifdef DEBUG
+						printf("[SSH] public key accepted\n");
+#endif
+
+						self->state = STATE_AUTH_KEY_INPUT;
+						memset(self->input_buffer, 0, BUFFER_SIZE);
+						self->input_end = 0;
+
+						SSHRxString(self, "Passphrase: ");
+						break;
+					case SSH_AUTH_ERROR:
+						SSHRxError(self, "ssh_userauth_try_publickey", ssh_get_error(self->session));
+						SSHDisconnect(self);
+						return;
+					case SSH_AUTH_DENIED:
+					case SSH_AUTH_PARTIAL: {
+						int methods = ssh_userauth_list(self->session, NULL);
+						if(methods & SSH_AUTH_METHOD_PASSWORD) {
+#ifdef DEBUG
+							printf("[SSH] trying password authentication\n");
+#endif
+							self->state = STATE_AUTH_PASS_INPUT;
+							memset(self->input_buffer, 0, BUFFER_SIZE);
+							self->input_end = 0;
+
+							SSHRxString(self, "Password: ");
+						} else {
+							SSHRxString(self, "No supported authentication methods\r\n");
+							SSHDisconnect(self);
+						}
+						break;
+					}
+					case SSH_AUTH_AGAIN:
+						break;
+				}
+			}
+			break;
+		case STATE_AUTH_KEY_INPUT:
+			/* waiting for user input ... */
+			break;
+		case STATE_AUTH_KEY:
+			if(!self->privkey) {
+				result = ssh_pki_import_privkey_base64(self->private_key, self->input_buffer, NULL, NULL,
+						&self->privkey);
+				if(result == SSH_ERROR) {
+					SSHRxString(self, "Failed to decode private key (wrong passphrase?)\r\n");
 
 					int methods = ssh_userauth_list(self->session, NULL);
 					if(methods & SSH_AUTH_METHOD_PASSWORD) {
 #ifdef DEBUG
 						printf("[SSH] trying password authentication\n");
 #endif
+						self->state = STATE_AUTH_PASS_INPUT;
+						memset(self->input_buffer, 0, BUFFER_SIZE);
+						self->input_end = 0;
+
 						SSHRxString(self, "Password: ");
 					} else {
 						SSHRxString(self, "No supported authentication methods\r\n");
+						SSHDisconnect(self);
+					}
+					return;
+				}
+			}
+
+			result = ssh_userauth_publickey(self->session, NULL, self->privkey);
+			if(result != SSH_AUTH_AGAIN) {
+				/* clear the passphrase from memory again */
+				memset(self->input_buffer, 0, BUFFER_SIZE);
+				self->input_end = 0;
+
+				/* clear the private key */
+				ssh_key_free(self->privkey);
+				self->privkey = NULL;
+			}
+			switch(result) {
+				case SSH_AUTH_SUCCESS:
+					self->state = STATE_CHANNEL_NEW;
+#ifdef DEBUG
+					printf("[SSH] authenticated with public key\n");
+#endif
+					break;
+				case SSH_AUTH_ERROR:
+					SSHRxError(self, "ssh_userauth_publickey", ssh_get_error(self->session));
+					SSHDisconnect(self);
+					return;
+				case SSH_AUTH_DENIED: {
+#ifdef DEBUG
+					printf("[SSH] public key authentication denied\n");
+#endif
+					int methods = ssh_userauth_list(self->session, NULL);
+					if(methods & SSH_AUTH_METHOD_PASSWORD) {
+#ifdef DEBUG
+						printf("[SSH] trying password authentication\n");
+#endif
+						self->state = STATE_AUTH_PASS_INPUT;
+						memset(self->input_buffer, 0, BUFFER_SIZE);
+						self->input_end = 0;
+
+						SSHRxString(self, "Password: ");
+					} else {
+						SSHRxString(self, "No supported authentication methods\r\n");
+						SSHDisconnect(self);
+					}
+					break;
+				}
+				case SSH_AUTH_PARTIAL: {
+#ifdef DEBUG
+					printf("[SSH] public key authentication insufficient\n");
+#endif
+					SSHRxString(self, "Public key was insufficient, additional factor required\r\n");
+
+					int methods = ssh_userauth_list(self->session, NULL);
+					if(methods & SSH_AUTH_METHOD_PASSWORD) {
+#ifdef DEBUG
+						printf("[SSH] trying password authentication\n");
+#endif
+						self->state = STATE_AUTH_PASS_INPUT;
+						memset(self->input_buffer, 0, BUFFER_SIZE);
+						self->input_end = 0;
+
+						SSHRxString(self, "Password: ");
+					} else {
+						SSHRxString(self, "No further supported authentication methods\r\n");
 						SSHDisconnect(self);
 					}
 					break;
@@ -541,5 +761,54 @@ void SSHPoll(SSH* self)
 bool SSHIsConnected(SSH* self)
 {
 	return self->state != STATE_DISCONNECTED;
+}
+
+bool SSHGenerateKey(char* passphrase, char** private_key, char** public_key)
+{
+	ssh_key private;
+	ssh_key public;
+
+	char* private_b64;
+	char* public_b64;
+
+	ASSERT(passphrase);
+	ASSERT(private_key);
+	ASSERT(public_key);
+
+	if(ssh_pki_generate_key(SSH_KEYTYPE_ED25519, NULL, &private) == SSH_ERROR) {
+		return false;
+	}
+
+	if(ssh_pki_export_privkey_to_pubkey(private, &public) == SSH_ERROR) {
+		ssh_key_free(private);
+		return false;
+	}
+
+	if(ssh_pki_export_pubkey_base64(public, &public_b64) == SSH_ERROR) {
+		ssh_key_free(public);
+		ssh_key_free(private);
+		return false;
+	}
+
+	*public_key = strdup(public_b64);
+	ssh_string_free_char(public_b64);
+	ssh_key_free(public);
+
+	if(ssh_pki_export_privkey_base64_format(private, passphrase, NULL, NULL, &private_b64, SSH_FILE_FORMAT_OPENSSH)
+			== SSH_ERROR) {
+		if(*public_key) {
+			free(*public_key);
+			*public_key = NULL;
+		}
+		ssh_key_free(private);
+		return false;
+	}
+
+	*private_key = strdup(private_b64);
+	ssh_string_free_char(private_b64);
+
+	ssh_key_free(private);
+
+	return true;
 }
 #endif

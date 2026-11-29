@@ -386,6 +386,20 @@ void CMConnect(CM* self, int id)
 			VT220SaveCursor(vt);
 			VT220ClearComm(vt);
 
+			switch(self->ssh_key.type) {
+				default:
+				case CM_KEY_NONE:
+					SSHSetKey(&self->ssh, SSH_KEYTYPE_UNKNOWN, NULL, NULL);
+					break;
+				case CM_KEY_RSA:
+					SSHSetKey(&self->ssh, SSH_KEYTYPE_RSA, self->ssh_key.private_key,
+							self->ssh_key.public_key);
+					break;
+				case CM_KEY_ED25519:
+					SSHSetKey(&self->ssh, SSH_KEYTYPE_ED25519, self->ssh_key.private_key,
+							self->ssh_key.public_key);
+					break;
+			}
 			SSHConnect(&self->ssh, con->target, con->port, con->username);
 			CMSetVisible(self, 0);
 			break;

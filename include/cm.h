@@ -36,6 +36,10 @@
 #define	CM_ROTATION_180	2
 #define	CM_ROTATION_270	3
 
+#define	CM_KEY_NONE	0
+#define	CM_KEY_RSA	1
+#define	CM_KEY_ED25519	2
+
 typedef struct {
 	u16		port;
 	u16		flags;
@@ -45,6 +49,12 @@ typedef struct {
 	char		username[64];
 	unsigned char	hostkey[32];
 } CMCONN;
+
+typedef struct {
+	int		type;
+	char		public_key[1024];
+	char		private_key[4096];
+} CMKEY;
 
 typedef struct CM CM;
 struct CM {
@@ -72,6 +82,8 @@ struct CM {
 	int		connections_cnt;
 	int		connections_max;
 	int		autoconnect;
+
+	CMKEY		ssh_key;
 
 	void		(*rx)(unsigned char c);
 	bool		(*rxe)(void);
@@ -140,6 +152,8 @@ bool	CMiInitUI(CM* self, VT220* vt);
 void	CMiCreateConnectionMenu(CM* self);
 void	CMiCreateSetupMenu(CM* self);
 void	CMiCreateConnectionCustomizationMenu(CM* self);
+void	CMiCreateKeyManagementMenu(CM* self);
+void	CMiCreateKeyGenerationMenu(CM* self, CMKEY* key);
 void	CMiCreateSystemConfigMenu(CM* self);
 void	CMiCreateDiagnosticsMenu(CM* self);
 void	CMiCreateConnectionEditMenu(CM* self, int id);
