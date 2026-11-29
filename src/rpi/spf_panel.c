@@ -85,12 +85,15 @@ void SPFDrawDialog(SPFPanel* self)
 	SPFPutcAt(self, lines, 1, 0x0E, 0);
 	SPFPutcAt(self, lines, columns, 0x0B, 0);
 
-	SPFPutcAt(self, 2, 1, 0x19, 0);
-	SPFPutcAt(self, 2, columns, 0x19, 0);
+	for(int line = 2; line < lines; line++) {
+		SPFPutcAt(self, line, 1, 0x19, 0);
+		SPFPutcAt(self, line, columns, 0x19, 0);
+	}
 
 	SPFGoto(self, 1, 2);
 	SPFScreenFill(SPFGet(self), 0x12, columns - 2, 0);
-	SPFGoto(self, 3, 2);
+
+	SPFGoto(self, lines, 2);
 	SPFScreenFill(SPFGet(self), 0x12, columns - 2, 0);
 
 	const char* title = SPFGetPanelTitle(self);
