@@ -8,22 +8,23 @@
 #include "cm.h"
 
 #define	FIELD_CLOSE	0
-#define	FIELD_FLIP	1
+#define	FIELD_ROTATE	1
 #define	FIELD_PHOSPHOR	2
 #define	FIELD_RAW	3
 
 typedef struct {
 	SPFLabel	lbl_close;
 	SPFCheckbox	sys_close;
-	SPFLabel	lbl_flip;
-	SPFCheckbox	sys_flip;
+	SPFLabel	lbl_rotate;
+	SPFLabel	lbl_rotate_info;
+	SPFInputChar	sys_rotate;
 	SPFLabel	lbl_phosphor;
 	SPFLabel	lbl_phosphor_info;
 	SPFInputChar	sys_phosphor;
 	SPFLabel	lbl_raw;
 	SPFCheckbox	sys_raw;
 
-	SPFWidget*	widgets[10];
+	SPFWidget*	widgets[11];
 } CMSystemConfigMenu;
 
 static void CMiSystemConfigMenuInitWidgets(SPFPanel* self);
@@ -60,13 +61,30 @@ void CMSystemConfigMenuCloseChange(SPFCheckbox* self)
 	}
 }
 
-void CMSystemConfigMenuFlipChange(SPFCheckbox* self)
+void CMSystemConfigMenuRotationChange(SPFInputChar* self)
 {
 	SPFPanel* panel = SPFGetWidgetPanel(&self->widget);
 	CM* cm = (CM*) SPFGetUserData(SPFGet(panel));
-	bool state = SPFGetCheckboxState(self);
+	char value = SPFGetInputCharValue(self);
 
-	CMSetFlipScreen(cm, state);
+	int rot;
+	switch(value) {
+		default:
+		case '0':
+			rot = CM_ROTATION_0;
+			break;
+		case '1':
+			rot = CM_ROTATION_90;
+			break;
+		case '2':
+			rot = CM_ROTATION_180;
+			break;
+		case '3':
+			rot = CM_ROTATION_270;
+			break;
+	}
+
+	CMSetScreenRotation(cm, rot);
 }
 
 void CMSystemConfigMenuPhosphorChange(SPFInputChar* self)
@@ -88,6 +106,7 @@ void CMSystemConfigMenuPhosphorChange(SPFInputChar* self)
 			color = CM_FLAG_CWHITE;
 			break;
 	}
+
 	CMSetPhosphorColor(cm, color);
 }
 
@@ -107,8 +126,9 @@ static void CMiSystemConfigMenuInitWidgets(SPFPanel* self)
 
 	SPFCreateLabel(&this->lbl_close, 2, 2, "Show menu on disconnect:", 0);
 	SPFCreateCheckbox(&this->sys_close, FIELD_CLOSE, 2, 30, CMSystemConfigMenuCloseChange);
-	SPFCreateLabel(&this->lbl_flip, 3, 2, "Flip screen:", 0);
-	SPFCreateCheckbox(&this->sys_flip, FIELD_FLIP, 3, 30, CMSystemConfigMenuFlipChange);
+	SPFCreateLabel(&this->lbl_rotate, 3, 2, "Screen rotation:", 0);
+	SPFCreateLabel(&this->lbl_rotate_info, 3, 35, "(0=0\xB0, 1=90\xB0, 2=180\xB0, 3=270\xB0)", 0);
+	SPFCreateInputChar(&this->sys_rotate, FIELD_ROTATE, 3, 30, "0123", true, CMSystemConfigMenuRotationChange);
 	SPFCreateLabel(&this->lbl_phosphor, 4, 2, "Phosphor color:", 0);
 	SPFCreateLabel(&this->lbl_phosphor_info, 4, 35, "(A=Amber, G=Green, W=White)", 0);
 	SPFCreateInputChar(&this->sys_phosphor, FIELD_PHOSPHOR, 4, 30, "AWG", true, CMSystemConfigMenuPhosphorChange);
@@ -116,8 +136,25 @@ static void CMiSystemConfigMenuInitWidgets(SPFPanel* self)
 	SPFCreateCheckbox(&this->sys_raw, FIELD_RAW, 5, 30, CMSystemConfigMenuRawChange);
 
 	SPFSetCheckboxState(&this->sys_close, !!(cm->flags & CM_FLAG_CLOSE));
-	SPFSetCheckboxState(&this->sys_flip, !!(cm->flags & CM_FLAG_FLIP));
 	SPFSetCheckboxState(&this->sys_raw, !!(cm->flags & CM_FLAG_RAW));
+
+	char rot;
+	switch(cm->flags & CM_FLAG_ROTMASK) {
+		case CM_FLAG_ROT_0:
+			rot = '0';
+			break;
+		case CM_FLAG_ROT_90:
+			rot = '1';
+			break;
+		case CM_FLAG_ROT_180:
+			rot = '2';
+			break;
+		case CM_FLAG_ROT_270:
+			rot = '3';
+			break;
+	}
+
+	SPFSetInputCharValue(&this->sys_rotate, rot);
 
 	char color;
 	switch(cm->flags & CM_FLAG_CMASK) {
@@ -138,8 +175,9 @@ static void CMiSystemConfigMenuInitWidgets(SPFPanel* self)
 	int id = 0;
 	this->widgets[id++] = (SPFWidget*) &this->lbl_close;
 	this->widgets[id++] = (SPFWidget*) &this->sys_close;
-	this->widgets[id++] = (SPFWidget*) &this->lbl_flip;
-	this->widgets[id++] = (SPFWidget*) &this->sys_flip;
+	this->widgets[id++] = (SPFWidget*) &this->lbl_rotate;
+	this->widgets[id++] = (SPFWidget*) &this->sys_rotate;
+	this->widgets[id++] = (SPFWidget*) &this->lbl_rotate_info;
 	this->widgets[id++] = (SPFWidget*) &this->lbl_phosphor;
 	this->widgets[id++] = (SPFWidget*) &this->sys_phosphor;
 	this->widgets[id++] = (SPFWidget*) &this->lbl_phosphor_info;

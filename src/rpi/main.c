@@ -20,8 +20,6 @@ static VT220 vt;
 static VTRenderer renderer;
 static CM cm;
 
-static bool flip = false;
-
 static unsigned long current_time = 0;
 
 static volatile bool quit = false;
@@ -197,24 +195,20 @@ static void cm_key(u16 key)
 
 static void cm_screen_rotation(int rotation)
 {
-	if(flip) {
-		switch(rotation) {
-			case CM_ROTATION_0:
-				VTSetFlipped(&renderer, true);
-				break;
-			case CM_ROTATION_180:
-				VTSetFlipped(&renderer, false);
-				break;
-		}
-	} else {
-		switch(rotation) {
-			case CM_ROTATION_0:
-				VTSetFlipped(&renderer, false);
-				break;
-			case CM_ROTATION_180:
-				VTSetFlipped(&renderer, true);
-				break;
-		}
+	switch(rotation) {
+		default:
+		case CM_ROTATION_0:
+			VTSetRotation(&renderer, 0);
+			break;
+		case CM_ROTATION_90:
+			VTSetRotation(&renderer, 90);
+			break;
+		case CM_ROTATION_180:
+			VTSetRotation(&renderer, 180);
+			break;
+		case CM_ROTATION_270:
+			VTSetRotation(&renderer, 270);
+			break;
 	}
 }
 
@@ -327,8 +321,6 @@ int main(int argc, char** argv, char** envp)
 			simple_phosphor = true;
 		} else if(!strcmp(arg, "-b")) {
 			buffering = true;
-		} else if(!strcmp(arg, "-z")) {
-			flip = true;
 		} else if(!strcmp(arg, "-y")) {
 			if(i + 1 >= argc) {
 				print_usage(self);
@@ -450,7 +442,6 @@ int main(int argc, char** argv, char** envp)
 	VTSetSimplePhosphor(&renderer, simple_phosphor);
 	VTSetFocus(&renderer, focus);
 	VTSetIntensity(&renderer, intensity);
-	VTSetFlipped(&renderer, flip);
 
 	CMUpdateScreenRotation(&cm);
 	CMUpdatePhosphorColor(&cm);

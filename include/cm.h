@@ -24,12 +24,17 @@
 #define	CM_FLAG_OSC	_BV(1)
 #define	CM_FLAG_UTF8	_BV(2)
 #define	CM_FLAG_CLOSE	_BV(3)
-#define	CM_FLAG_FLIP	_BV(4)
+#define	CM_FLAG_UNUSED	_BV(4)
 #define	CM_FLAG_CMASK	(_BV(5) | _BV(6))
 #define	CM_FLAG_CAMBER	0
 #define	CM_FLAG_CGREEN	_BV(5)
 #define	CM_FLAG_CWHITE	_BV(6)
 #define	CM_FLAG_RAW	_BV(7)
+#define	CM_FLAG_ROTMASK	(_BV(8) | _BV(9))
+#define	CM_FLAG_ROT_0	0
+#define	CM_FLAG_ROT_90	_BV(8)
+#define	CM_FLAG_ROT_180	_BV(9)
+#define	CM_FLAG_ROT_270	(_BV(8) | _BV(9))
 
 #define	CM_ROTATION_0	0
 #define	CM_ROTATION_90	1
@@ -117,7 +122,7 @@ void	CMSetVisible(CM* self, int visible);
 int	CMIsVisible(CM* self);
 VTScreen* CMGetScreen(CM* self);
 
-void	CMSetFlipScreen(CM* self, bool flipped);
+void	CMSetScreenRotation(CM* self, int rotation);
 void	CMUpdateScreenRotation(CM* self);
 void	CMSetPhosphorColor(CM* self, int color);
 void	CMUpdatePhosphorColor(CM* self);

@@ -483,17 +483,43 @@ void CMDeleteConnection(CM* self, int id)
 void CMUpdateScreenRotation(CM* self)
 {
 	if(self->screen_rotation) {
-		self->screen_rotation((self->flags & CM_FLAG_FLIP) ? CM_ROTATION_180 : CM_ROTATION_0);
+		switch(self->flags & CM_FLAG_ROTMASK) {
+			case CM_FLAG_ROT_0:
+				self->screen_rotation(CM_ROTATION_0);
+				break;
+			case CM_FLAG_ROT_90:
+				self->screen_rotation(CM_ROTATION_90);
+				break;
+			case CM_FLAG_ROT_180:
+				self->screen_rotation(CM_ROTATION_180);
+				break;
+			case CM_FLAG_ROT_270:
+				self->screen_rotation(CM_ROTATION_270);
+				break;
+		}
 	}
 }
 
-void CMSetFlipScreen(CM* self, bool flipped)
+void CMSetScreenRotation(CM* self, int rotation)
 {
-	if(flipped) {
-		self->flags |= CM_FLAG_FLIP;
-	} else {
-		self->flags &= ~CM_FLAG_FLIP;
+	int rot;
+	switch(rotation) {
+		default:
+		case CM_ROTATION_0:
+			rot = CM_FLAG_ROT_0;
+			break;
+		case CM_ROTATION_90:
+			rot = CM_FLAG_ROT_90;
+			break;
+		case CM_ROTATION_180:
+			rot = CM_FLAG_ROT_180;
+			break;
+		case CM_ROTATION_270:
+			rot = CM_FLAG_ROT_270;
+			break;
 	}
+
+	self->flags = (self->flags & ~CM_FLAG_ROTMASK) | rot;
 
 	CMUpdateScreenRotation(self);
 }

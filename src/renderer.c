@@ -123,7 +123,7 @@ void VTInitRenderer(VTRenderer* self, VT220* vt)
 	self->intensity = 1.0f;
 	self->raw = false;
 	self->simple_phosphor = false;
-	self->flipped = false;
+	self->rotation = 0;
 
 	self->vt_shader = VTCreateShader(vt220_vert, vt220_frag);
 	self->vt_shader_font = glGetUniformLocation(self->vt_shader, "font");
@@ -159,7 +159,7 @@ void VTInitRenderer(VTRenderer* self, VT220* vt)
 	self->post_shader_raw = glGetUniformLocation(self->post_shader, "raw_mode");
 	self->post_shader_simple = glGetUniformLocation(self->post_shader, "use_simple_phosphor");
 	self->post_shader_focus = glGetUniformLocation(self->post_shader, "focus");
-	self->post_shader_flipped = glGetUniformLocation(self->post_shader, "flipped");
+	self->post_shader_rotation = glGetUniformLocation(self->post_shader, "rotation");
 	self->post_shader_colorscheme = glGetUniformLocation(self->post_shader, "colorscheme");
 	GL_ERROR();
 
@@ -197,9 +197,9 @@ void VTSetIntensity(VTRenderer* self, float intensity)
 	self->intensity = intensity;
 }
 
-void VTSetFlipped(VTRenderer* self, bool flipped)
+void VTSetRotation(VTRenderer* self, int rotation)
 {
-	self->flipped = flipped;
+	self->rotation = rotation;
 }
 
 void VTSetAltScreen(VTRenderer* self, VTScreen* altscreen)
@@ -244,7 +244,7 @@ void VTRender(VTRenderer* self, unsigned int width, unsigned int height)
 	glUniform1i(self->post_shader_raw, self->raw);
 	glUniform1i(self->post_shader_simple, self->simple_phosphor);
 	glUniform1f(self->post_shader_focus, self->focus);
-	glUniform1i(self->post_shader_flipped, self->flipped);
+	glUniform1i(self->post_shader_rotation, self->rotation);
 	glUniform3fv(self->post_shader_colorscheme, 1, (GLfloat*) vt220_colors[self->vt->screen_color]);
 
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
