@@ -140,6 +140,7 @@ static void CMiSystemConfigMenuInitWidgets(SPFPanel* self)
 
 	char rot;
 	switch(cm->flags & CM_FLAG_ROTMASK) {
+		default:
 		case CM_FLAG_ROT_0:
 			rot = '0';
 			break;
