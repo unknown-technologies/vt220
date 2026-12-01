@@ -80,12 +80,18 @@ void CMOSCReceive(CM* self, unsigned char c)
 				self->osc_state = STATE_NORMAL;
 			} else if(c == ESC) {
 				self->osc_state = STATE_OSC_ESC;
+			} else if(c == BEL) {
+				/* some OSC sequences can be terminated with BEL */
+				self->osc_state = STATE_NORMAL;
 			}
 			break;
 		case STATE_OSC_ESC:
 			if(c == ESC) {
 				self->osc_state = STATE_OSC_ESC;
 			} else if(c == '\\') {
+				self->osc_state = STATE_NORMAL;
+			} else if(c == BEL) {
+				/* some OSC sequences can be terminated with BEL */
 				self->osc_state = STATE_NORMAL;
 			} else {
 				self->osc_state = STATE_OSC;
