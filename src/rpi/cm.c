@@ -63,6 +63,8 @@ bool CMInit(CM* self, VT220* vt, char** envp)
 {
 	memset(self, 0, sizeof(CM));
 
+	self->current_connection = -1;
+
 	self->connections_max = 28;
 	self->connections = (CMCONN*) malloc(self->connections_max * sizeof(CMCONN));
 	if(!self->connections) {
@@ -318,7 +320,7 @@ void CMConnect(CM* self, int id)
 	CMCONN* con = &self->connections[id];
 	VT220* vt = SPFGetVT(&self->spf);
 
-	if(self->current_connection == id) {
+	if(self->mode != CM_MODE_NONE && self->current_connection == id) {
 		CMSetVisible(self, 0);
 		return;
 	}
@@ -336,16 +338,52 @@ void CMConnect(CM* self, int id)
 
 	switch(con->mode) {
 		case CM_MODE_PTY: {
+			char* paths_agetty[] = {
+				"/bin/agetty",
+				"/usr/bin/agetty",
+				"/sbin/agetty",
+				"/usr/sbin/agetty",
+				NULL
+			};
+			char* paths_helper[] = {
+				"/bin/vt220-agetty",
+				"/usr/bin/vt220-agetty",
+				"/sbin/vt220-agetty",
+				"/usr/sbin/vt220-agetty",
+				"/usr/local/bin/vt220-agetty",
+				"/usr/local/sbin/vt220-agetty",
+				NULL
+			};
+
 			char* argv_agetty[] = { "/bin/agetty", "-8", "-s", "--local-line", "--noreset", "--noclear", "-",
 				"vt220", NULL };
 			char* argv_helper[] = { "/bin/vt220-agetty", NULL };
 
-			char** argv;
+			char** argv = NULL;
 
-			if(!access(*argv_helper, X_OK)) {
-				argv = argv_helper;
-			} else {
-				argv = argv_agetty;
+			for(char** path = paths_helper; *path; path++) {
+				if(!access(*argv_helper, X_OK)) {
+					argv_helper[0] = *path;
+					argv = argv_helper;
+					break;
+				}
+			}
+
+			if(!argv) {
+				for(char** path = paths_agetty; *path; path++) {
+					if(!access(*argv_agetty, X_OK)) {
+						argv_agetty[0] = *path;
+						argv = argv_agetty;
+						break;
+					}
+				}
+			}
+
+			if(!argv) {
+				SPFShowError(&self->spf, "No executable found for PTY session");
+				self->current_connection = -1;
+				self->mode = CM_MODE_NONE;
+				return;
 			}
 
 			self->mode = CM_MODE_PTY;
@@ -355,8 +393,12 @@ void CMConnect(CM* self, int id)
 			VT220SaveCursor(vt);
 			VT220ClearComm(vt);
 
-			PTYOpen(&self->pty, argv, self->envp);
-			CMSetVisible(self, 0);
+			if(!PTYOpen(&self->pty, argv, self->envp)) {
+				SPFShowError(&self->spf, "No executable found for PTY session");
+				self->current_connection = -1;
+			} else {
+				CMSetVisible(self, 0);
+			}
 			break;
 		}
 		case CM_MODE_TTY:
