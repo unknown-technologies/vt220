@@ -13,7 +13,12 @@ typedef struct {
 	int		socket;
 	int		connected;
 	int		state;
-	int		naws;
+
+	/* options negotiation */
+	u64		local_options;
+	u64		local_options_requested;
+	u64		remote_options;
+	u64		remote_options_requested;
 
 	/* tx ringbuffer */
 	unsigned char*	buf;

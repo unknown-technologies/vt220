@@ -221,31 +221,37 @@ void TELNETRxError(TELNET* telnet, const char* what, const char* msg)
 	printf("[TELNET] %s failed: %s\n", what, msg);
 }
 
+void TELNETRequestLocalOption(TELNET* telnet, unsigned char option, bool enable)
+{
+	LOG("[TELNET] TX %s %s [%d]\n", enable ? "WILL" : "WONT", TELNETGetOptionName(option), option);
+	TELNETSendRaw(telnet, IAC, 0);
+	TELNETSendRaw(telnet, enable ? WILL : WONT, 0);
+	TELNETSendRaw(telnet, option, 1);
+
+	telnet->local_options_requested |= 1L << option;
+}
+
+void TELNETRequestRemoteOption(TELNET* telnet, unsigned char option, bool enable)
+{
+	LOG("[TELNET] TX %s %s [%d]\n", enable ? "DO" : "DONT", TELNETGetOptionName(option), option);
+	TELNETSendRaw(telnet, IAC, 0);
+	TELNETSendRaw(telnet, enable ? DO : DONT, 0);
+	TELNETSendRaw(telnet, option, 1);
+
+	telnet->remote_options_requested |= 1L << option;
+}
+
 void TELNETConnected(TELNET* telnet)
 {
 	telnet->connected = 1;
 	TELNETRxString(telnet, "Connected.\r\n");
-	TELNETSendRaw(telnet, IAC, 0);
-	TELNETSendRaw(telnet, WILL, 0);
-	TELNETSendRaw(telnet, SUPPRESS_GA, 0);
-	TELNETSendRaw(telnet, IAC, 0);
-	TELNETSendRaw(telnet, DO, 0);
-	TELNETSendRaw(telnet, SUPPRESS_GA, 0);
-	TELNETSendRaw(telnet, IAC, 0);
-	TELNETSendRaw(telnet, WILL, 0);
-	TELNETSendRaw(telnet, TRANSMIT_BINARY, 0);
-	TELNETSendRaw(telnet, IAC, 0);
-	TELNETSendRaw(telnet, DO, 0);
-	TELNETSendRaw(telnet, TRANSMIT_BINARY, 0);
-	TELNETSendRaw(telnet, IAC, 0);
-	TELNETSendRaw(telnet, WONT, 0);
-	TELNETSendRaw(telnet, ECHO, 0);
-	TELNETSendRaw(telnet, IAC, 0);
-	TELNETSendRaw(telnet, WONT, 0);
-	TELNETSendRaw(telnet, LINEMODE, 0);
-	TELNETSendRaw(telnet, IAC, 0);
-	TELNETSendRaw(telnet, WILL, 0);
-	TELNETSendRaw(telnet, NAWS, 1);
+	TELNETRequestLocalOption(telnet, SUPPRESS_GA, true);
+	TELNETRequestRemoteOption(telnet, SUPPRESS_GA, true);
+	TELNETRequestLocalOption(telnet, TRANSMIT_BINARY, true);
+	TELNETRequestRemoteOption(telnet, TRANSMIT_BINARY, true);
+	TELNETRequestRemoteOption(telnet, ECHO, true);
+	TELNETRequestLocalOption(telnet, LINEMODE, false);
+	TELNETRequestLocalOption(telnet, NAWS, true);
 }
 
 void TELNETConnect(TELNET* telnet, const char* hostname, int port)
@@ -428,7 +434,8 @@ void TELNETBreak(TELNET* telnet)
 
 void TELNETResize(TELNET* telnet, unsigned int width, unsigned int height)
 {
-	if(telnet->naws) {
+	if(telnet->local_options & (1L << NAWS)) {
+		LOG("[TELNET] TX SB %s [%d]\n", TELNETGetOptionName(NAWS), NAWS);
 		TELNETSendRaw(telnet, IAC, 0);
 		TELNETSendRaw(telnet, SB, 0);
 		TELNETSendRaw(telnet, NAWS, 0);
@@ -554,7 +561,7 @@ void TELNETProcessSB(TELNET* telnet)
 		return;
 	}
 
-	LOG("[TELNET] SB %s [%d]\n", TELNETGetOptionName(telnet->sb_buf[0]), telnet->sb_buf[0]);
+	LOG("[TELNET] RX SB %s [%d]\n", TELNETGetOptionName(telnet->sb_buf[0]), telnet->sb_buf[0]);
 	switch(telnet->sb_buf[0]) {
 		case TERMINAL_TYPE:
 			if(telnet->sb_write_ptr == 2 && telnet->sb_buf[1] == SEND) {
@@ -674,65 +681,86 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 			break;
 		case STATE_WILL:
 			telnet->state = STATE_TEXT;
-			LOG("[TELNET] WILL %s [%d]\n", TELNETGetOptionName(c), c);
-			switch(c) {
-				case TERMINAL_TYPE:
-					TELNETSendRaw(telnet, IAC, 0);
-					TELNETSendRaw(telnet, DO, 0);
-					TELNETSendRaw(telnet, c, 1);
-					break;
-				case TRANSMIT_BINARY:
-				case ECHO:
-				case SUPPRESS_GA:
-					break;
-				default:
-					TELNETSendRaw(telnet, IAC, 0);
-					TELNETSendRaw(telnet, DONT, 0);
-					TELNETSendRaw(telnet, c, 1);
+			LOG("[TELNET] RX WILL %s [%d]\n", TELNETGetOptionName(c), c);
+			if(telnet->remote_options_requested & (1L << c)) {
+				telnet->remote_options_requested &= ~(1L << c);
+				telnet->remote_options |= 1L << c;
+			} else {
+				switch(c) {
+					case SUPPRESS_GA:
+					case TRANSMIT_BINARY:
+					case ECHO:
+					case TERMINAL_TYPE:
+						LOG("[TELNET] TX DO %s [%d]\n", TELNETGetOptionName(c), c);
+						telnet->remote_options |= 1L << c;
+						TELNETSendRaw(telnet, IAC, 0);
+						TELNETSendRaw(telnet, DO, 0);
+						TELNETSendRaw(telnet, c, 1);
+						break;
+					default:
+						LOG("[TELNET] TX DONT %s [%d]\n", TELNETGetOptionName(c), c);
+						telnet->remote_options &= ~(1L << c);
+						TELNETSendRaw(telnet, IAC, 0);
+						TELNETSendRaw(telnet, DONT, 0);
+						TELNETSendRaw(telnet, c, 1);
+						break;
+				}
 			}
 			break;
 		case STATE_WONT:
 			telnet->state = STATE_TEXT;
-			LOG("[TELNET] WONT %s [%d]\n", TELNETGetOptionName(c), c);
-			TELNETSendRaw(telnet, IAC, 0);
-			TELNETSendRaw(telnet, DONT, 0);
-			TELNETSendRaw(telnet, c, 1);
+			LOG("[TELNET] RX WONT %s [%d]\n", TELNETGetOptionName(c), c);
+			if(telnet->remote_options_requested & (1L << c)) {
+				telnet->remote_options_requested &= ~(1L << c);
+				telnet->remote_options &= ~(1L << c);
+			} else {
+				LOG("[TELNET] TX DONT %s [%d]\n", TELNETGetOptionName(c), c);
+				telnet->remote_options &= ~(1L << c);
+				TELNETSendRaw(telnet, IAC, 0);
+				TELNETSendRaw(telnet, DONT, 0);
+				TELNETSendRaw(telnet, c, 1);
+			}
 			break;
 		case STATE_DO:
 			telnet->state = STATE_TEXT;
-			LOG("[TELNET] DO %s [%d]\n", TELNETGetOptionName(c), c);
-			switch(c) {
-				case TERMINAL_TYPE:
-				case NEW_ENVIRON:
-					TELNETSendRaw(telnet, IAC, 0);
-					TELNETSendRaw(telnet, WILL, 0);
-					TELNETSendRaw(telnet, c, 1);
-					break;
-				case NAWS:
-					telnet->naws = 1;
-					break;
-				case TRANSMIT_BINARY:
-				case SUPPRESS_GA:
-					/* we requested this */
-					break;
-				case ECHO:
-				default:
-					TELNETSendRaw(telnet, IAC, 0);
-					TELNETSendRaw(telnet, WONT, 0);
-					TELNETSendRaw(telnet, c, 1);
+			LOG("[TELNET] RX DO %s [%d]\n", TELNETGetOptionName(c), c);
+			if(telnet->local_options_requested & (1L << c)) {
+				telnet->local_options_requested &= ~(1L << c);
+				telnet->local_options |= 1L << c;
+			} else {
+				switch(c) {
+					case TRANSMIT_BINARY:
+					case SUPPRESS_GA:
+					case TERMINAL_TYPE:
+					case NAWS:
+					case NEW_ENVIRON:
+						LOG("[TELNET] TX WILL %s [%d]\n", TELNETGetOptionName(c), c);
+						telnet->local_options |= 1L << c;
+						TELNETSendRaw(telnet, IAC, 0);
+						TELNETSendRaw(telnet, WILL, 0);
+						TELNETSendRaw(telnet, c, 1);
+						break;
+					default:
+						LOG("[TELNET] TX WONT %s [%d]\n", TELNETGetOptionName(c), c);
+						telnet->local_options &= ~(1L << c);
+						TELNETSendRaw(telnet, IAC, 0);
+						TELNETSendRaw(telnet, WONT, 0);
+						TELNETSendRaw(telnet, c, 1);
+						break;
+				}
 			}
 			break;
 		case STATE_DONT:
 			telnet->state = STATE_TEXT;
 			LOG("[TELNET] DONT %s [%d]\n", TELNETGetOptionName(c), c);
-			switch(c) {
-				case NAWS:
-					telnet->naws = 0;
-					break;
-				default:
-					TELNETSendRaw(telnet, IAC, 0);
-					TELNETSendRaw(telnet, WONT, 0);
-					TELNETSendRaw(telnet, c, 1);
+			if(telnet->local_options_requested & (1L << c)) {
+				telnet->local_options_requested &= ~(1L << c);
+				telnet->local_options |= ~(1L << c);
+			} else {
+				LOG("[TELNET] TX WONT %s [%d]\n", TELNETGetOptionName(c), c);
+				TELNETSendRaw(telnet, IAC, 0);
+				TELNETSendRaw(telnet, WONT, 0);
+				TELNETSendRaw(telnet, c, 1);
 			}
 			break;
 		case STATE_SB:
@@ -815,7 +843,7 @@ void TELNETPoll(TELNET* telnet)
 	} else if(n == 0) {
 		close(telnet->socket);
 		telnet->socket = -1;
-		TELNETRxError(telnet, "recv", "Disconnected");
+		TELNETRxString(telnet, "Disconnected");
 	} else if(telnet->rxe && telnet->rx) {
 		telnet->bufsz = n;
 		telnet->bufrd = 0;
