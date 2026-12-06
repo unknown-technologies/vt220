@@ -131,11 +131,12 @@ the process.
 Windows Version
 ---------------
 
-There is a mostly untested Windows version which only supports loopback mode and
-the TELNET client. Since Windows lacks a sane equivalent to a PTY, you _cannot_
-run any Windows console programs within this VT220.
+There is a mostly untested Windows version which only supports loopback mode,
+the TELNET client, and the SSH client. Since Windows lacks a sane equivalent to
+a PTY, you _cannot_ run any Windows console programs within this VT220.
 
-To build this Windows version, you need mingw-w64 and mingw-w64-glfw. Once both
+To build this Windows version, you need mingw-w64, mingw-w64-glfw,
+mingw-w64-openssl, mingw-w64-zlib, and mingw-w64-libssh. Once all dependencies
 are installed, you can run the following command to build the VT220 binary:
 
 ```

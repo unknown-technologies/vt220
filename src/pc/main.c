@@ -34,6 +34,10 @@
 #include "tty.h"
 #endif
 
+#ifdef USE_SSH
+#include "ssh.h"
+#endif
+
 #define	FPS			60
 
 #define	SCREEN_WIDTH		800
@@ -43,6 +47,9 @@
 #define	MODE_TELNET		1
 #define	MODE_PTY		2
 #define	MODE_TTY		3
+#ifdef USE_SSH
+#define	MODE_SSH		4
+#endif
 
 static bool enable_glow = true;
 static int mode = MODE_LOCAL;
@@ -64,6 +71,9 @@ static TELNET telnet;
 #ifndef _WIN32
 static PTY pty;
 static TTY tty;
+#endif
+#ifdef USE_SSH
+static SSH ssh;
 #endif
 
 static unsigned long current_time = 0;
@@ -172,6 +182,11 @@ void process(void)
 			break;
 		case MODE_TTY:
 			TTYPoll(&tty);
+			break;
+#endif
+#ifdef USE_SSH
+		case MODE_SSH:
+			SSHPoll(&ssh);
 			break;
 #endif
 	}
@@ -551,6 +566,24 @@ static void tty_update_format(unsigned int format, unsigned int stopbits)
 }
 #endif
 
+#ifdef USE_SSH
+static void ssh_tx(unsigned char c)
+{
+	SSHSend(&ssh, c);
+}
+
+static void ssh_brk(void)
+{
+	SSHBreak(&ssh);
+}
+
+static void ssh_resize(unsigned int width, unsigned int height)
+{
+	resize(width, height);
+	SSHResize(&ssh, width, height);
+}
+#endif
+
 static void print_usage(const char* self)
 {
 #ifdef _WIN32
@@ -864,8 +897,32 @@ int main(int argc, char** argv, char** envp)
 
 	GL_ERROR();
 
+#ifdef USE_SSH
+	if(hostname && strchr(hostname, '@')) {
+		mode = MODE_SSH;
+
+		SSHInit(&ssh);
+		ssh.rx = vt_rx;
+		ssh.rxe = vt_rxe;
+		vt.rx = ssh_tx;
+		vt.brk = ssh_brk;
+		vt.resize = ssh_resize;
+		vt.flowcontrol = vt_flowcontrol_nop;
+
+		char* str = strdup(hostname);
+		char* at = strchr(str, '@');
+		*at = 0;
+		const char* host = at + 1;
+		const char* user = str;
+
+		SSHConnect(&ssh, host, port, user);
+		free(str);
+	} else if(hostname) {
+#else
 	if(hostname) {
+#endif
 		char buf[256];
+
 		mode = MODE_TELNET;
 
 		snprintf(buf, 256, "Connecting to %s on port %d\r\n", hostname, port);
@@ -1007,6 +1064,11 @@ int main(int argc, char** argv, char** envp)
 #ifndef _WIN32
 		case MODE_TTY:
 			TTYClose(&tty);
+			break;
+#endif
+#ifdef USE_SSH
+		case MODE_SSH:
+			SSHDestroy(&ssh);
 			break;
 #endif
 	}
