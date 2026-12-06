@@ -113,13 +113,20 @@ F3 = setup
 .bP
 F4 = fullscreen (toggle)
 .bP
-F5 = send BREAK (TELNET/TTY) / SIGINT (PTY)
+F5 = send BREAK (TELNET/SSH/TTY) / SIGINT (PTY)
 .bP
 CTRL-F5 = send answerback message
 .
 .PP
 In addition, the VT220 has function keys F1-F20. The VT220 emulator
 interprets ALT-F1 to ALT-F10 as F11 to F20.
+.
+.PP
+The VT220 supports dead keys and compose sequences. On a PC keyboard,
+the \(lqmenu\(rq key is used as compose key. Dead keys for diacritical
+marks work according to the selected keyboard layout. See
+.MR vt220ug 7
+for more details about compose sequences.
 .
 .SH ENVIRONMENT VARIABLES
 The following environment variables may affect the terminal emulator:

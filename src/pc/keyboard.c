@@ -149,6 +149,8 @@ u16 VT220TranslateKey(VT220* vt, int key)
 		case GLFW_KEY_LEFT_SHIFT:
 		case GLFW_KEY_RIGHT_SHIFT:
 			return VT220_KEY_SHIFT;
+		case GLFW_KEY_MENU:
+			return VT220_KEY_COMPOSE;
 		case GLFW_KEY_ENTER:
 			return CR;
 		/* keypad */
