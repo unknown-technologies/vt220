@@ -178,7 +178,7 @@ u16 VT220TranslateKey(VT220* vt, int scancode)
 		case KEY_KP9:
 			return VT220_KEY_KP_9;
 		case KEY_KPDOT:
-			return VT220_KEY_KP_PERIOD;
+			return shift ? VT220_KEY_KP_COMMA : VT220_KEY_KP_PERIOD;
 		case KEY_NUMLOCK:
 			return VT220_KEY_KP_PF1;
 		case KEY_KPSLASH:
@@ -188,7 +188,9 @@ u16 VT220TranslateKey(VT220* vt, int scancode)
 		case KEY_KPMINUS:
 			return VT220_KEY_KP_PF4;
 		case KEY_KPPLUS:
-			return VT220_KEY_KP_MINUS;
+			return shift ? VT220_KEY_KP_COMMA : VT220_KEY_KP_MINUS;
+		case KEY_KPCOMMA:
+			return VT220_KEY_KP_COMMA;
 		case KEY_KPENTER:
 			return VT220_KEY_KP_ENTER;
 		default:

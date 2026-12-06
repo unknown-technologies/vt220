@@ -175,7 +175,7 @@ u16 VT220TranslateKey(VT220* vt, int key)
 		case GLFW_KEY_KP_9:
 			return VT220_KEY_KP_9;
 		case GLFW_KEY_KP_DECIMAL:
-			return VT220_KEY_KP_PERIOD;
+			return shift ? VT220_KEY_KP_COMMA : VT220_KEY_KP_PERIOD;
 		case GLFW_KEY_NUM_LOCK:
 			return VT220_KEY_KP_PF1;
 		case GLFW_KEY_KP_DIVIDE:
@@ -185,7 +185,7 @@ u16 VT220TranslateKey(VT220* vt, int key)
 		case GLFW_KEY_KP_SUBTRACT:
 			return VT220_KEY_KP_PF4;
 		case GLFW_KEY_KP_ADD:
-			return VT220_KEY_KP_MINUS;
+			return shift ? VT220_KEY_KP_COMMA : VT220_KEY_KP_MINUS;
 		case GLFW_KEY_KP_ENTER:
 			return VT220_KEY_KP_ENTER;
 		case GLFW_KEY_KP_EQUAL:
