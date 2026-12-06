@@ -662,6 +662,7 @@ void VT220ScrollDown(VT220* vt);
 void VT220SetTopBottomMargins(VT220* vt, int top, int bottom);
 void VT220EraseScreen(VT220* vt);
 void VT220ClearComm(VT220* vt);
+void VT220ResetCharacterSets(VT220* vt);
 void VT220SoftReset(VT220* vt);
 void VT220HardReset(VT220* vt);
 void VT220ClearUDK(VT220* vt, unsigned int key);

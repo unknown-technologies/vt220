@@ -2106,6 +2106,12 @@ void VT220SetupDirectoryEnter(VT220* vt)
 						vt->config.keyboard = VT220_KEYBOARD_NORTH_AMERICAN;
 					}
 #endif
+					if(vt->config.keyboard == VT220_KEYBOARD_UNKNOWN
+							|| vt->config.keyboard == VT220_KEYBOARD_NORTH_AMERICAN) {
+						/* National mode is not valid for North American keyboard */
+						vt->mode &= ~DECNRCM;
+						VT220ResetCharacterSets(vt);
+					}
 					VT220SetupShow(vt);
 					break;
 				case 2: /* Defaults */
@@ -2249,6 +2255,14 @@ void VT220SetupGeneralEnter(VT220* vt)
 						vt->config.user_features = VT220_USER_FEATURES_UNLOCKED;
 					}
 					VT220SetupShowScreen(vt);
+					break;
+				case 2:
+					if(vt->config.keyboard != VT220_KEYBOARD_UNKNOWN
+							&& vt->config.keyboard != VT220_KEYBOARD_NORTH_AMERICAN) {
+						vt->mode ^= DECNRCM;
+						VT220ResetCharacterSets(vt);
+						VT220SetupShowScreen(vt);
+					}
 					break;
 			}
 			break;
@@ -2451,6 +2465,10 @@ void VT220SetupKeyboardEnter(VT220* vt)
 						vt->config.keys = VT220_KEYS_DATA_PROCESSING;
 					} else {
 						vt->config.keys = VT220_KEYS_TYPEWRITER;
+					}
+					if(vt->mode & DECNRCM) {
+						/* this setting has an influence on the charset of national mode */
+						VT220ResetCharacterSets(vt);
 					}
 					break;
 				case 3:

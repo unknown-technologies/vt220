@@ -67,6 +67,25 @@ static const VT220NVR default_config = { .magic = { 'V', 'T' }, .tx_baud_rate = 
 
 static void VT220iSaveConfig(const VT220* vt, VT220NVR* nvr);
 
+static const int nrcs_list[VT220_KEYBOARD_COUNT] = {
+	/*  0: Unknown */		CHARSET_ASCII,
+	/*  1: North American */	CHARSET_ASCII,
+	/*  2: British */		CHARSET_NRCS_BRITISH,
+	/*  3: Flemish */		CHARSET_NRCS_FRENCH,
+	/*  4: Canadian/French */	CHARSET_NRCS_FRENCH_CANADIAN,
+	/*  5: Danish */		CHARSET_NRCS_NORWEGIAN,
+	/*  6: Finnish */		CHARSET_NRCS_FINNISH,
+	/*  7: German */		CHARSET_NRCS_GERMAN,
+	/*  8: Dutch */			CHARSET_NRCS_DUTCH,
+	/*  9: Italian */		CHARSET_NRCS_ITALIAN,
+	/* 10: Swiss/French */		CHARSET_NRCS_SWISS,
+	/* 11: Swiss/German */		CHARSET_NRCS_SWISS,
+	/* 12: Swedish */		CHARSET_NRCS_SWEDISH,
+	/* 13: Norwegian */		CHARSET_NRCS_NORWEGIAN,
+	/* 14: French */		CHARSET_NRCS_FRENCH,
+	/* 15: Spanish */		CHARSET_NRCS_SPANISH
+};
+
 bool VT220Init(VT220* vt)
 {
 	memset(vt, 0, sizeof(VT220));
@@ -1347,6 +1366,34 @@ void VT220ClearComm(VT220* vt)
 	}
 }
 
+void VT220ResetCharacterSets(VT220* vt)
+{
+	vt->gl = 0;
+	vt->gl_lock = 0;
+	vt->gr = 2;
+	vt->gr_lock = 2;
+
+	if(vt->mode & DECNRCM) {
+		if(vt->config.keys == VT220_KEYS_TYPEWRITER) {
+			int nrcs = nrcs_list[vt->config.keyboard];
+			vt->g[0] = nrcs;
+			vt->g[1] = nrcs;
+			vt->g[2] = nrcs;
+			vt->g[3] = nrcs;
+		} else {
+			vt->g[0] = CHARSET_ASCII;
+			vt->g[1] = CHARSET_ASCII;
+			vt->g[2] = CHARSET_ASCII;
+			vt->g[3] = CHARSET_ASCII;
+		}
+	} else {
+		vt->g[0] = CHARSET_ASCII;
+		vt->g[1] = CHARSET_ASCII;
+		vt->g[2] = CHARSET_DEC_SUPPLEMENTAL;
+		vt->g[3] = CHARSET_DEC_SUPPLEMENTAL;
+	}
+}
+
 /* DECSTR: page 129 */
 void VT220SoftReset(VT220* vt)
 {
@@ -1364,14 +1411,7 @@ void VT220SoftReset(VT220* vt)
 	vt->mode |= DECTCEM;
 	vt->mode &= ~(IRM | DECOM | DECAWM | KAM | DECCKM);
 
-	vt->gl = 0;
-	vt->gl_lock = 0;
-	vt->gr = 2;
-	vt->gr_lock = 2;
-	vt->g[0] = CHARSET_ASCII;
-	vt->g[1] = CHARSET_DEC_SUPPLEMENTAL;
-	vt->g[2] = CHARSET_DEC_SUPPLEMENTAL;
-	vt->g[3] = CHARSET_DEC_SUPPLEMENTAL;
+	VT220ResetCharacterSets(vt);
 
 	vt->sgr = 0;
 
@@ -1544,14 +1584,7 @@ static void VT220iHardReset(VT220* vt, const VT220NVR* nvr)
 	vt->udk_locked = 0;
 	VT220ClearAllUDK(vt);
 
-	vt->gl = 0;
-	vt->gl_lock = 0;
-	vt->gr = 2;
-	vt->gr_lock = 2;
-	vt->g[0] = CHARSET_ASCII;
-	vt->g[1] = CHARSET_DEC_SUPPLEMENTAL;
-	vt->g[2] = CHARSET_DEC_SUPPLEMENTAL;
-	vt->g[3] = CHARSET_DEC_SUPPLEMENTAL;
+	VT220ResetCharacterSets(vt);
 
 	/* clear DRCS */
 	memset(vt->drcs_name, 0, sizeof(vt->drcs_name));
@@ -1726,14 +1759,323 @@ void VT220Keyclick(VT220* vt)
 	}
 }
 
+/* This function returns the NRCS character if one is available, otherwise it returns the original character */
+static unsigned char VT220iReplaceNationalChars(VT220* vt, unsigned char c)
+{
+	int nrcs_set = nrcs_list[vt->config.keyboard];
+	switch(nrcs_set) {
+		default:
+		case CHARSET_ASCII:
+			return c;
+		case CHARSET_NRCS_BRITISH:
+			switch(c) {
+				case 0xA3: /* pound sign */
+					return 0x23;
+				default:
+					return c;
+			}
+		case CHARSET_NRCS_DUTCH:
+			switch(c) {
+				case 0xA3: /* pound sign */
+					return 0x23;
+				case 0xB3: /* 3/4 */
+					return 0x40;
+				case 0xFD: /* ij */
+					return 0x5B;
+				case 0xBD: /* 1/2 */
+					return 0x5C;
+				case '|':
+					return 0x5D;
+				case '"':
+					return 0x7B;
+				/* florin has no DEC MCS glyph and is displayed as "f", code point is 0x7C */
+				case 0xBC: /* 1/4 */
+					return 0x7D;
+				/* acute accent is displayed as "'" (0x7E) but the same glyph is available as 0x27 */
+				default:
+					return c;
+			}
+		case CHARSET_NRCS_FINNISH:
+			switch(c) {
+				case 0xC4: /* "A */
+					return 0x5B;
+				case 0xD6: /* "O */
+					return 0x5C;
+				case 0xC5: /* oA */
+					return 0x5D;
+				case 0xDC: /* "U */
+					return 0x5E;
+				case 0xE9: /* 'e */
+					return 0x60;
+				case 0xE4: /* "a */
+					return 0x7B;
+				case 0xF6: /* "o */
+					return 0x7C;
+				case 0xE5: /* oa */
+					return 0x7D;
+				case 0xFC: /* "u */
+					return 0x7E;
+				default:
+					return c;
+			}
+		case CHARSET_NRCS_FRENCH:
+			switch(c) {
+				case 0xA3: /* pound sign */
+					return 0x23;
+				case 0xE0: /* `a */
+					return 0x40;
+				case 0xB0: /* degree */
+					return 0x5B;
+				case 0xE7: /* ,c */
+					return 0x5C;
+				case 0xA7: /* section */
+					return 0x5D;
+				case 0xE9: /* 'e */
+					return 0x7B;
+				case 0xF9: /* `u */
+					return 0x7C;
+				case 0xE8: /* `e */
+					return 0x7D;
+				/* diaresis has no DEC MCS glyph and is displayed as '"', code point is 0x7E */
+				default:
+					return c;
+			}
+		case CHARSET_NRCS_FRENCH_CANADIAN:
+			switch(c) {
+				case 0xE0: /* `a */
+					return 0x40;
+				case 0xE2: /* ^a */
+					return 0x5B;
+				case 0xE7: /* ,c */
+					return 0x5C;
+				case 0xEA: /* ^e */
+					return 0x5D;
+				case 0xEE: /* ^i */
+					return 0x5E;
+				case 0xF4: /* ^o */
+					return 0x60;
+				case 0xE9: /* 'e */
+					return 0x7B;
+				case 0xF9: /* `u */
+					return 0x7C;
+				case 0xE8: /* `e */
+					return 0x7D;
+				case 0xFB: /* ^u */
+					return 0x7E;
+				default:
+					return c;
+			}
+		case CHARSET_NRCS_GERMAN:
+			switch(c) {
+				case 0xA7: /* section */
+					return 0x40;
+				case 0xC4: /* "A */
+					return 0x5B;
+				case 0xD6: /* "O */
+					return 0x5C;
+				case 0xDC: /* "U */
+					return 0x5D;
+				case 0xE4: /* "a */
+					return 0x7B;
+				case 0xF6: /* "o */
+					return 0x7C;
+				case 0xFC: /* "u */
+					return 0x7D;
+				case 0xDF: /* ss */
+					return 0x7E;
+				default:
+					return c;
+			}
+		case CHARSET_NRCS_ITALIAN:
+			switch(c) {
+				case 0xA3: /* pound sign */
+					return 0x23;
+				case 0xA7: /* section */
+					return 0x40;
+				case 0xB0: /* degree */
+					return 0x5B;
+				case 0xE7: /* ,c */
+					return 0x5C;
+				case 0xE9: /* 'e */
+					return 0x5D;
+				case 0xF9: /* `u */
+					return 0x60;
+				case 0xE0: /* `a */
+					return 0x7B;
+				case 0xF2: /* `o */
+					return 0x7C;
+				case 0xE8: /* `e */
+					return 0x7D;
+				case 0xEC: /* `i */
+					return 0x7E;
+				default:
+					return c;
+			}
+		case CHARSET_NRCS_NORWEGIAN:
+			switch(c) {
+				case 0xC4: /* "A */
+					return 0x40;
+				case 0xC6: /* AE */
+					return 0x5B;
+				case 0xD8: /* /O */
+					return 0x5C;
+				case 0xC5: /* oA */
+					return 0x5D;
+				case 0xDC: /* "U */
+					return 0x5E;
+				case 0xE4: /* "a */
+					return 0x60;
+				case 0xE6: /* ae */
+					return 0x7B;
+				case 0xF8: /* /o */
+					return 0x7C;
+				case 0xE5: /* oa */
+					return 0x7D;
+				case 0xFC: /* "u */
+					return 0x7E;
+				default:
+					return c;
+			}
+		case CHARSET_NRCS_SPANISH:
+			switch(c) {
+				case 0xA3: /* pound sign */
+					return 0x23;
+				case 0xA7: /* section */
+					return 0x40;
+				case 0xA1: /* reverse ! */
+					return 0x5B;
+				case 0xD1: /* ~N */
+					return 0x5C;
+				case 0xBF: /* reverse ? */
+					return 0x5D;
+				case 0xB0: /* degree */
+					return 0x7B;
+				case 0xF1: /* ~n */
+					return 0x7C;
+				case 0xE7: /* ,c */
+					return 0x7D;
+				default:
+					return c;
+			}
+		case CHARSET_NRCS_SWEDISH:
+			switch(c) {
+				case 0xC9: /* 'E */
+					return 0x40;
+				case 0xC4: /* "A */
+					return 0x5B;
+				case 0xD6: /* "O */
+					return 0x5C;
+				case 0xC5: /* oA */
+					return 0x5D;
+				case 0xDC: /* "U */
+					return 0x5E;
+				case 0xE9: /* 'e */
+					return 0x60;
+				case 0xE4: /* "a */
+					return 0x7B;
+				case 0xF6: /* "o */
+					return 0x7C;
+				case 0xE5: /* oa */
+					return 0x7D;
+				case 0xFC: /* "u */
+					return 0x7E;
+				default:
+					return c;
+			}
+		case CHARSET_NRCS_SWISS:
+			switch(c) {
+				case 0xF9: /* `u */
+					return 0x23;
+				case 0xE0: /* `a */
+					return 0x40;
+				case 0xE9: /* 'e */
+					return 0x5B;
+				case 0xE7: /* ,c */
+					return 0x5C;
+				case 0xEA: /* ^e */
+					return 0x5D;
+				case 0xEE: /* ^i */
+					return 0x5E;
+				case 0xE8: /* `e */
+					return 0x5F;
+				case 0xF4: /* ^o */
+					return 0x60;
+				case 0xE4: /* "a */
+					return 0x7B;
+				case 0xF6: /* "o */
+					return 0x7C;
+				case 0xFC: /* "u */
+					return 0x7D;
+				case 0xFB: /* ^u */
+					return 0x7E;
+				default:
+					return c;
+			}
+	}
+}
+
+static inline bool VT220iIs7bitComm(VT220* vt)
+{
+	switch(vt->config.format) {
+		case VT220_COMM_7BIT_EVEN_PARITY_NO_CHECK:
+		case VT220_COMM_7BIT_ODD_PARITY_NO_CHECK:
+		case VT220_COMM_7BIT_NO_PARITY:
+		case VT220_COMM_7BIT_EVEN_PARITY:
+		case VT220_COMM_7BIT_ODD_PARITY:
+		case VT220_COMM_7BIT_MARK_PARITY:
+		case VT220_COMM_7BIT_SPACE_PARITY:
+			return true;
+		default:
+			return false;
+	}
+}
+
+static inline bool VT220iTransform(VT220* vt, unsigned char c, unsigned char* out)
+{
+	if((vt->ct_7bit || VT220iIs7bitComm(vt)) && c >= 0x80 && c <= 0x9F) {
+		*out = c;
+		return true;
+	} else if(vt->mode & DECNRCM) {
+		/* The real VT220 assumes ASCII for "data processing keys" and
+		 * NRCS for "typewriter keys". As a result, it does NOT
+		 * transmit national characters in national mode if the
+		 * keyboard is set to "data processing keys". */
+		if(vt->config.keys == VT220_KEYS_DATA_PROCESSING && c > 0x9F) {
+			return false;
+		}
+
+		/* perform NRC translation */
+		unsigned char ch = VT220iReplaceNationalChars(vt, c);
+
+		/* only 7-bit characters are allowed in national mode; VT220iReplaceNationalChars returns the original 8-bit
+		 * character if there is no replacement available */
+		if(ch > 0x7F) {
+			return false;
+		} else {
+			*out = ch;
+			return true;
+		}
+	} else if(c > 0x7F && VT220iIs7bitComm(vt)) {
+		return false;
+	} else {
+		*out = c;
+		return true;
+	}
+}
+
 void VT220Send(VT220* vt, unsigned char c)
 {
 	if(vt->rx) {
-		if(vt->ct_7bit && c >= 0x80 && c <= 0x9F) {
-			vt->rx(0x1b);
+		if((vt->ct_7bit || VT220iIs7bitComm(vt)) && c >= 0x80 && c <= 0x9F) {
+			vt->rx(0x1B);
 			vt->rx(c - 0x40);
 		} else {
-			vt->rx(c);
+			unsigned char ch;
+			if(!VT220iTransform(vt, c, &ch)) {
+				return;
+			} else {
+				vt->rx(ch);
+			}
 		}
 	}
 }
@@ -1767,20 +2109,25 @@ void VT220SendDecimal(VT220* vt, int x)
 
 void VT220SendInput(VT220* vt, unsigned char c)
 {
+	unsigned char ch;
+	if(!VT220iTransform(vt, c, &ch)) {
+		return;
+	}
+
 	if(vt->config.local) {
-		VT220Receive(vt, c);
+		VT220Receive(vt, ch);
 	} else {
 		if(vt->rx) {
-			if(vt->ct_7bit && c >= 0x80 && c <= 0x9F) {
-				vt->rx(0x1b);
+			if((vt->ct_7bit || VT220iIs7bitComm(vt)) && c >= 0x80 && c <= 0x9F) {
+				vt->rx(0x1B);
 				vt->rx(c - 0x40);
 			} else {
-				vt->rx(c);
+				vt->rx(ch);
 			}
 		}
 
 		if(!(vt->mode & SRM)) {
-			VT220Receive(vt, c);
+			VT220Receive(vt, ch);
 		}
 	}
 }
