@@ -2314,6 +2314,7 @@ u16 VT220KeyboardResolveCompose(VT220* vt)
 			}
 			break;
 		case '^':
+		case VT220_KEY_CIRCUMFLEX:
 			switch(vt->compose_keys[1]) {
 				case '/':
 					return '|';
@@ -2327,10 +2328,6 @@ u16 VT220KeyboardResolveCompose(VT220* vt)
 					return 0xB2;
 				case '3':
 					return 0xB3;
-			}
-			/* fallthrough */
-		case VT220_KEY_CIRCUMFLEX:
-			switch(vt->compose_keys[1]) {
 				case ' ':
 					return '^';
 				case 'A':
