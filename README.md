@@ -77,10 +77,7 @@ real VT220, the following features are currently missing:
 - Keyclick and margin/warning bell
 
 The following features are currently incomplete or differ from the real VT220:
-- Complete keyboard emulation (dead keys and compose keys are missing)
 - Printer support (missing character set behavior)
-- 7-bit comm mode (completely missing)
-- national mode (currently this is ignored and the keyboard always sends multinational codes)
 - NRCS (currently all NRCS can be selected regardless of DECNRCM / keyboard)
 - DRCS (currently all parameters are ignored, hard character sets cannot be shadowed)
 
