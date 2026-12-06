@@ -72,14 +72,14 @@ Completeness
 Feel free to test this emulator with
 [vttest](https://invisible-island.net/vttest/) to see how good this emulator is.
 
-Almost all features of the real VT220 are implemented already. Compared to a
-real VT220, the following features are currently missing:
-- Keyclick and margin/warning bell
-
-The following features are currently incomplete or differ from the real VT220:
+Almost all features of the real VT220 are implemented already. The following
+features are currently incomplete or differ from the real VT220:
 - Printer support (missing character set behavior)
 - NRCS (currently all NRCS can be selected regardless of DECNRCM / keyboard)
 - DRCS (currently all parameters are ignored, hard character sets cannot be shadowed)
+
+Audio output for keyclick / margin bell / warning bell are only implemented in
+the Raspberry Pi version at the moment.
 
 This VT220 emulator is implemented using the VT220 reference manual as well as
 testing against a real VT220. If the emulator behaves differently than a real

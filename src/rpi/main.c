@@ -11,6 +11,8 @@
 #include "renderer.h"
 #include "kb.h"
 #include "cm.h"
+#include "ai.h"
+#include "bell.h"
 #include "error.h"
 
 static EGL egl;
@@ -50,7 +52,7 @@ static unsigned long long get_time(void)
 	return (unsigned long long) t.tv_sec * 1000uLL + t.tv_nsec / 1000000uLL;
 }
 
-void process(void)
+static void process(void)
 {
 	unsigned long long now = get_time();
 
@@ -365,6 +367,9 @@ int main(int argc, char** argv, char** envp)
 		fprintf(stderr, "WARNING: failed to set SIGTERM signal handler\n");
 	}
 
+	BELLReset();
+	AIInit(BELLRender);
+
 	DRM* drm = DRMInit(NULL, NULL, 0);
 	if(!drm) {
 		fprintf(stderr, "Failed to initialize DRM\n");
@@ -427,6 +432,8 @@ int main(int argc, char** argv, char** envp)
 	vt.datatalk = cm_datatalk;
 	vt.disconnect = cm_disconnect;
 	vt.leds = kb_leds;
+	vt.keyclick = BELLKeyclick;
+	vt.bell = BELLWarning;
 
 	CFGLoadState(&vt);
 
@@ -456,6 +463,9 @@ int main(int argc, char** argv, char** envp)
 	glDepthFunc(GL_LEQUAL);
 
 	glClearColor(0.0, 0.0, 0.0, 0.0);
+
+	/* self-test finishes with a warning bell */
+	BELLWarning();
 
 	if(serial) {
 		CMOpenTTY(&cm, serial);
@@ -515,5 +525,8 @@ error_egl:
 error_gbm:
 	DRMDestroy(drm);
 error_drm:
+
+	AIDestroy();
+
 	return status;
 }

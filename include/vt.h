@@ -656,6 +656,7 @@ void VT220AutoPrintLine(VT220* vt, unsigned char c);
 void VT220PrintCursorLine(VT220* vt);
 void VT220PrintScreen(VT220* vt);
 void VT220Bell(VT220* vt);
+void VT220MarginBell(VT220* vt);
 void VT220Keyclick(VT220* vt);
 void VT220ScrollUp(VT220* vt);
 void VT220ScrollDown(VT220* vt);

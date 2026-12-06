@@ -48,7 +48,7 @@ CFLAGS		+=	$(OPT) -Wall -Wextra -Wformat -Werror=format-security \
 			-pipe \
 			$(DEBUG) $(ASANFLG)
 
-LIBS		:=	-ldrm -lgbm -lEGL -lGLESv2 -lssh
+LIBS		:=	-ldrm -lgbm -lEGL -lGLESv2 -lssh -lasound -lm
 LDFLAGS		+=	-Wl,-x -Wl,--gc-sections $(OPT) $(ASANFLG)
 
 CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))

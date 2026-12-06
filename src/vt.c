@@ -291,6 +291,7 @@ void VT220WriteGlyph(VT220* vt, u16 c, bool force_wrap)
 {
 	if(vt->cursor_x == vt->columns) {
 		if(vt->mode & DECAWM || force_wrap) { /* Auto Wrap Mode: enabled */
+			VT220MarginBell(vt);
 			VT220AutoPrintLine(vt, LF);
 			VT220CarriageReturn(vt);
 			VT220Linefeed(vt);
@@ -299,6 +300,7 @@ void VT220WriteGlyph(VT220* vt, u16 c, bool force_wrap)
 		}
 	} else if(vt->line_attributes[vt->cursor_y] != DECSWL && 2 * vt->cursor_x >= vt->columns) {
 		if(vt->mode & DECAWM || force_wrap) { /* Auto Wrap Mode: enabled */
+			VT220MarginBell(vt);
 			VT220AutoPrintLine(vt, LF);
 			VT220CarriageReturn(vt);
 			VT220Linefeed(vt);
@@ -1748,6 +1750,13 @@ void VT220Destroy(VT220* vt)
 void VT220Bell(VT220* vt)
 {
 	if(vt->config.bell == VT220_BELL && vt->bell) {
+		vt->bell();
+	}
+}
+
+void VT220MarginBell(VT220* vt)
+{
+	if(vt->config.margin_bell == VT220_MARGIN_BELL && vt->bell) {
 		vt->bell();
 	}
 }
@@ -5301,6 +5310,8 @@ void VT220ProcessKey(VT220* vt, u16 key)
 	}
 
 	if(key == VT220_KEY_SET_UP) {
+		VT220Keyclick(vt);
+
 		if(vt->in_setup) {
 			VT220LeaveSetup(vt);
 		} else {
