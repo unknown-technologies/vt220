@@ -289,6 +289,7 @@ static inline unsigned int VT220GetCellOffset(VT220* vt)
 
 void VT220WriteGlyph(VT220* vt, u16 c, bool force_wrap)
 {
+	ASSERT(vt->cursor_x <= vt->columns);
 	if(vt->cursor_x == vt->columns) {
 		if(vt->mode & DECAWM || force_wrap) { /* Auto Wrap Mode: enabled */
 			VT220MarginBell(vt);
@@ -449,6 +450,8 @@ void VT220WriteCS(VT220* vt, unsigned char ch, int cs)
 
 void VT220ClearLastColumnFlag(VT220* vt)
 {
+	ASSERT(vt->cursor_x <= vt->columns);
+
 	if(vt->cursor_x == vt->columns) {
 		vt->cursor_x--;
 	}
@@ -673,6 +676,12 @@ void VT220RestoreCursor(VT220* vt)
 {
 	vt->cursor_x = vt->saved_cursor_x;
 	vt->cursor_y = vt->saved_cursor_y;
+
+	/* this might happen after a switch from 132col to 80col */
+	if(vt->cursor_x >= vt->columns) {
+		vt->cursor_x = vt->columns - 1;
+	}
+
 	vt->sgr = vt->saved_sgr;
 	if(vt->saved_om) {
 		vt->mode |= DECOM;
@@ -698,6 +707,8 @@ void VT220Tabstop(VT220* vt)
 		return;
 	}
 
+	ASSERT(vt->cursor_x < vt->columns);
+
 	while(++vt->cursor_x < vt->columns) {
 		if(vt->tabstops[vt->cursor_x]) {
 			break;
@@ -719,15 +730,18 @@ void VT220SetTabstop(VT220* vt)
 	if(VT220IsLastColumnFlag(vt)) {
 		int tmp = vt->cursor_x;
 		VT220ClearLastColumnFlag(vt);
+		ASSERT(vt->cursor_x < vt->columns);
 		vt->tabstops[vt->cursor_x] = 1;
 		vt->cursor_x = tmp;
 	} else {
+		ASSERT(vt->cursor_x < vt->columns);
 		vt->tabstops[vt->cursor_x] = 1;
 	}
 }
 
 void VT220ClearTabstop(VT220* vt)
 {
+	ASSERT(vt->cursor_x < vt->columns);
 	vt->tabstops[vt->cursor_x] = 0;
 }
 
@@ -1065,6 +1079,7 @@ void VT220EraseCharacter(VT220* vt, int n)
 		cnt = 1;
 	}
 
+	ASSERT(vt->cursor_x <= vt->columns);
 	if(vt->cursor_x == vt->columns) {
 		vt->cursor_x--;
 	}
@@ -2715,6 +2730,7 @@ void VT220ProcessCharVT220(VT220* vt, unsigned char c)
 							VT220SendText(vt, "0n");
 							break;
 						case 6:
+							ASSERT(vt->cursor_x <= vt->columns);
 							tmp = vt->cursor_x;
 							if(tmp == vt->columns) {
 								tmp--;
