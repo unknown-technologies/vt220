@@ -32,10 +32,16 @@ static char* get_state_path(void)
 				return NULL;
 			} else {
 				xdg_state_home = (char*) malloc(strlen(home) + strlen("/.local/state") + 1);
+				if(!xdg_state_home) {
+					return NULL;
+				}
 				sprintf(xdg_state_home, "%s/.local/state", home);
 			}
 		} else {
 			xdg_state_home = strdup(xdg_state_home);
+			if(!xdg_state_home) {
+				return NULL;
+			}
 		}
 
 		if(access(xdg_state_home, F_OK)) {
@@ -48,6 +54,9 @@ static char* get_state_path(void)
 				return NULL;
 			} else {
 				char* state_path = (char*) malloc(strlen(home) + strlen("/.vt220.cm") + 1);
+				if(!state_path) {
+					return NULL;
+				}
 				sprintf(state_path, "%s/.vt220.cm", home);
 				if(access(home, R_OK | W_OK) && access(state_path, R_OK | W_OK)) {
 					/* cannot read/write $HOME nor the file, give up */
@@ -60,12 +69,17 @@ static char* get_state_path(void)
 		}
 
 		char* state_path = (char*) malloc(strlen(xdg_state_home) + strlen("/vt220.cm") + 1);
+		if(!state_path) {
+			free(xdg_state_home);
+			return NULL;
+		}
 		sprintf(state_path, "%s/vt220.cm", xdg_state_home);
 
 		free(xdg_state_home);
 
 		return state_path;
 	}
+
 	return NULL;
 }
 
@@ -162,7 +176,12 @@ static bool write_all(int fd, const void* data, size_t len)
 	while(len > 0) {
 		ssize_t n = write(fd, data, len);
 		if(n == -1) {
-			return false;
+			/* try again on EINTR */
+			if(errno == EINTR) {
+				continue;
+			} else {
+				return false;
+			}
 		} else if(n == 0) {
 			return false;
 		} else {
