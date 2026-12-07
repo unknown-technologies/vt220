@@ -146,7 +146,11 @@ void CMConnectionMenuEnter(SPFPanel* self)
 	for(int i = 0; i < this->input_len; i++) {
 		char c = this->input[i];
 		if(c >= '0' && c <= '9') {
-			id = (id * 10) + c - '0';
+			/* If the number is too big already, we do nothing.
+			 * After all, it cannot be a valid connection id. */
+			if(id < cm->connections_max) {
+				id = (id * 10) + c - '0';
+			}
 		} else {
 			/* treat this as a command */
 			CMConnectionMenuCommand(self, this->input);
