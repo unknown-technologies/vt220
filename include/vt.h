@@ -669,7 +669,6 @@ void VT220HardReset(VT220* vt);
 void VT220ClearUDK(VT220* vt, unsigned int key);
 void VT220ClearAllUDK(VT220* vt);
 void VT220ClearDRCS(VT220* vt);
-int  VT220GetCharset(VT220* vt, unsigned char c);
 void VT220ProcessChar(VT220* vt, unsigned char c);
 void VT220ProcessKey(VT220* vt, u16 key);
 void VT220ProcessKeys(VT220* vt, unsigned long dt);
