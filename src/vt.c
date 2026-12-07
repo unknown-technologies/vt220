@@ -2116,6 +2116,9 @@ void VT220SendDecimal(VT220* vt, int x)
 	int i;
 	char buf[8];
 
+	/* this function only handles positive values */
+	ASSERT(x >= 0);
+
 	buf[6] = '0';
 	buf[7] = 0;
 
