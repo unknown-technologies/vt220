@@ -30,7 +30,7 @@ void PTYInit(PTY* pty)
 	pty->pid = -1;
 }
 
-bool PTYOpen(PTY* pty, char** argv, char** envp)
+bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 {
 	pty->master = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
 	if(pty->master == -1) {
@@ -102,7 +102,7 @@ bool PTYOpen(PTY* pty, char** argv, char** envp)
 #endif
 
 	size_t envcnt = 0;
-	for(char** env = envp; *env; env++) {
+	for(char* const* env = envp; *env; env++) {
 		envcnt++;
 	}
 	envcnt += 2;
@@ -110,7 +110,7 @@ bool PTYOpen(PTY* pty, char** argv, char** envp)
 	char** env = (char**) malloc(envcnt * sizeof(char*));
 	memset(env, 0, envcnt * sizeof(char*));
 	char** d = env;
-	for(char** p = envp; *p; p++) {
+	for(char* const* p = envp; *p; p++) {
 		if(!strncmp(*p, "LANG=", 5)) {
 			// special handling: avoid UTF-8 languages
 			if(strstr(*p, "UTF-8")) {

@@ -27,7 +27,7 @@ typedef struct {
 } PTY;
 
 void	PTYInit(PTY* pty);
-bool	PTYOpen(PTY* pty, char** argv, char** envp);
+bool	PTYOpen(PTY* pty, char* const* argv, char* const* envp);
 void	PTYSend(PTY* pty, unsigned char c);
 void	PTYBreak(PTY* pty);
 void	PTYPoll(PTY* pty);
