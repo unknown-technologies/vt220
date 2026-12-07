@@ -76,7 +76,9 @@ void CMKeyManagementMenuDraw(SPFPanel* self)
 	}
 
 	SPFPrintAt(self, 21, 2, "F4=End", 0);
-	if(cm->mode != CM_MODE_NONE) {
+	if(cm->mode == CM_MODE_SSH) {
+		SPFPrintAt(self, 21, (SPFGetWidth(self) - 19) / 2, "F11=Send Public Key", 0);
+	} else if(cm->mode != CM_MODE_NONE) {
 		int cols = SPFGetWidth(self) / 3;
 		SPFPrintAt(self, 21, cols - 16 / 2, "F10=Generate Key", 0);
 		SPFPrintAt(self, 21, 2 * cols - 19 / 2, "F11=Send Public Key", 0);
@@ -119,11 +121,13 @@ void CMKeyManagementMenuProcess(SPFPanel* self, u16 key)
 
 	switch(key) {
 		case VT220_KEY_F10:
-			if(cm->ssh_key.type == CM_KEY_NONE) {
-				CMiKeyManagementMenuGenerateKey(self);
-			} else {
-				CMiCreateMessageBox(cm, "Confirm", "Do you really want to regenerate the key (Y/N)?",
-						CMiKeyManagementMenuRegenerateKey, self);
+			if(cm->mode != CM_MODE_SSH) {
+				if(cm->ssh_key.type == CM_KEY_NONE) {
+					CMiKeyManagementMenuGenerateKey(self);
+				} else {
+					CMiCreateMessageBox(cm, "Confirm", "Do you really want to regenerate the key (Y/N)?",
+							CMiKeyManagementMenuRegenerateKey, self);
+				}
 			}
 			break;
 		case VT220_KEY_F11:
