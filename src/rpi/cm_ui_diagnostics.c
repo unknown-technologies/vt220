@@ -39,6 +39,12 @@ void CMDiagnosticsMenuCreate(SPFPanel* self)
 void CMDiagnosticsMenuDestroy(SPFPanel* self)
 {
 	CMDiagnosticsMenu* this = (CMDiagnosticsMenu*) SPFGetPanelUserData(self);
+
+	if(!this) {
+		/* the menu was never initialized because malloc for this failed */
+		return;
+	}
+
 	if(this->addrs) {
 		freeifaddrs(this->addrs);
 	}

@@ -218,6 +218,12 @@ void CMConnectionEditMenuDestroy(SPFPanel* self)
 {
 	CM* cm = (CM*) SPFGetUserData(SPFGet(self));
 	CMConnectionEditMenu* this = (CMConnectionEditMenu*) SPFGetPanelUserData(self);
+
+	if(!this) {
+		/* the menu was never initialized because malloc for this failed */
+		return;
+	}
+
 	CMCONN* con = &cm->connections[this->id];
 
 	if(con->mode == CM_MODE_NONE) {
