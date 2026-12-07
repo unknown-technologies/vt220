@@ -114,6 +114,14 @@ void CMLoadState(CM* cm)
 						fclose(file);
 						return;
 					}
+					if((conns[i].mode == CM_MODE_TELNET || conns[i].mode == CM_MODE_SSH)
+							&& conns[i].port == 0) {
+						printf("[CM] corrupt config file: invalid port (0)\n");
+						free(conns);
+						free(state_path);
+						fclose(file);
+						return;
+					}
 				}
 				memset(cm->connections, 0, cm->connections_max * sizeof(CMCONN));
 				memcpy(cm->connections, conns, hdr.connection_count * sizeof(CMCONN));
