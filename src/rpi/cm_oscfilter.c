@@ -69,7 +69,7 @@ void CMOSCReceive(CM* self, unsigned char c)
 				CMUTF8Receive(self, c);
 			} else if(c == ']') {
 				self->osc_state = STATE_OSC;
-			} else if(self->rx) {
+			} else {
 				CMUTF8Receive(self, ESC);
 				CMUTF8Receive(self, c);
 				self->osc_state = STATE_NORMAL;
