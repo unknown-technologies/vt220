@@ -363,7 +363,7 @@ void CMConnect(CM* self, int id)
 			char** argv = NULL;
 
 			for(char** path = paths_helper; *path; path++) {
-				if(!access(*argv_helper, X_OK)) {
+				if(!access(*path, X_OK)) {
 					argv_helper[0] = *path;
 					argv = argv_helper;
 					break;
@@ -372,7 +372,7 @@ void CMConnect(CM* self, int id)
 
 			if(!argv) {
 				for(char** path = paths_agetty; *path; path++) {
-					if(!access(*argv_agetty, X_OK)) {
+					if(!access(*path, X_OK)) {
 						argv_agetty[0] = *path;
 						argv = argv_agetty;
 						break;
