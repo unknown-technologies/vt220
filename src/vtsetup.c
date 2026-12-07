@@ -851,6 +851,8 @@ void VT220SetupWrite(VT220* vt, const u16 c, const int sgr, int display_controls
 		glyph = 0;
 	}
 
+	ASSERT(vt->setup.write_y < vt->lines && vt->setup.write_x < vt->columns);
+
 	int idx = vt->setup.write_y * vt->columns + vt->setup.write_x;
 	vt->setup.text[idx].text = glyph;
 	vt->setup.text[idx].attr = sgr;
