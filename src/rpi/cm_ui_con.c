@@ -379,15 +379,21 @@ static SPFPanelDefinition connection_edit_menu = {
 	.destroy = CMConnectionEditMenuDestroy
 };
 
-void CMiCreateConnectionEditMenu(CM* self, int id)
+bool CMiCreateConnectionEditMenu(CM* self, int id)
 {
 	SPFPanel* panel = SPFCreatePanel(&self->spf, &connection_edit_menu);
 	if(!panel) {
-		return;
+		return false;
 	}
 
 	CMConnectionEditMenu* menu = (CMConnectionEditMenu*) SPFGetPanelUserData(panel);
+	if(!menu) {
+		return false;
+	}
+
 	menu->id = id;
 
 	CMConnectionEditMenuInitWidgets(panel);
+
+	return true;
 }

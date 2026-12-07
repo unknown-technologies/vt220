@@ -161,7 +161,7 @@ void	CMiCreateKeyManagementMenu(CM* self);
 void	CMiCreateKeyGenerationMenu(CM* self, CMKEY* key);
 void	CMiCreateSystemConfigMenu(CM* self);
 void	CMiCreateDiagnosticsMenu(CM* self);
-void	CMiCreateConnectionEditMenu(CM* self, int id);
+bool	CMiCreateConnectionEditMenu(CM* self, int id);
 void	CMiCreateMessageBox(CM* self, const char* title, const char* message, void (*callback)(void*, bool), void* userdata);
 
 #endif

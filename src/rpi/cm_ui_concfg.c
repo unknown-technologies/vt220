@@ -139,7 +139,9 @@ void CMConnectionCustomizationMenuEnter(SPFPanel* self)
 			int id = cm->connections_cnt++;
 			CMCONN* con = &cm->connections[id];
 			memset(con, 0, sizeof(CMCONN));
-			CMiCreateConnectionEditMenu(cm, id);
+			if(!CMiCreateConnectionEditMenu(cm, id)) {
+				cm->connections_cnt--;
+			}
 		}
 	} else {
 		int id = 0;
