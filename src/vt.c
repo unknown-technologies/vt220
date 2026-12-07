@@ -2701,8 +2701,11 @@ void VT220ProcessCharVT220(VT220* vt, unsigned char c)
 				case '7':
 				case '8':
 				case '9':
-					vt->parameters[vt->parameter_id] *= 10;
-					vt->parameters[vt->parameter_id] += c - '0';
+					/* limit to 0-65529 */
+					if(vt->parameters[vt->parameter_id] < 6552) {
+						vt->parameters[vt->parameter_id] *= 10;
+						vt->parameters[vt->parameter_id] += c - '0';
+					}
 					break;
 				case ';':
 					vt->parameter_id++;
@@ -2986,8 +2989,11 @@ void VT220ProcessCharVT220(VT220* vt, unsigned char c)
 				case '7':
 				case '8':
 				case '9':
-					vt->parameters[vt->parameter_id] *= 10;
-					vt->parameters[vt->parameter_id] += c - '0';
+					/* limit to 0-65529 */
+					if(vt->parameters[vt->parameter_id] < 6552) {
+						vt->parameters[vt->parameter_id] *= 10;
+						vt->parameters[vt->parameter_id] += c - '0';
+					}
 					break;
 				case ';':
 					vt->parameter_id++;
@@ -3032,8 +3038,11 @@ void VT220ProcessCharVT220(VT220* vt, unsigned char c)
 				case '7':
 				case '8':
 				case '9':
-					vt->parameters[vt->parameter_id] *= 10;
-					vt->parameters[vt->parameter_id] += c - '0';
+					/* limit to 0-65529 */
+					if(vt->parameters[vt->parameter_id] < 6552) {
+						vt->parameters[vt->parameter_id] *= 10;
+						vt->parameters[vt->parameter_id] += c - '0';
+					}
 					break;
 				case ';':
 					vt->parameter_id++;
@@ -3403,8 +3412,11 @@ void VT220ProcessCharVT220(VT220* vt, unsigned char c)
 				case '7':
 				case '8':
 				case '9':
-					vt->parameters[vt->parameter_id] *= 10;
-					vt->parameters[vt->parameter_id] += c - '0';
+					/* limit to 0-65529 */
+					if(vt->parameters[vt->parameter_id] < 6552) {
+						vt->parameters[vt->parameter_id] *= 10;
+						vt->parameters[vt->parameter_id] += c - '0';
+					}
 					break;
 				case ';':
 					vt->parameter_id++;
@@ -4274,8 +4286,11 @@ void VT220ProcessPrinterCharVT220(VT220* vt, unsigned char c)
 				case '7':
 				case '8':
 				case '9':
-					vt->parameters[vt->parameter_id] *= 10;
-					vt->parameters[vt->parameter_id] += c - '0';
+					/* limit to 0-65529 */
+					if(vt->parameters[vt->parameter_id] < 6552) {
+						vt->parameters[vt->parameter_id] *= 10;
+						vt->parameters[vt->parameter_id] += c - '0';
+					}
 					if(vt->print_wr < sizeof(vt->print_buf)) {
 						vt->print_buf[vt->print_wr++] = c;
 					}
@@ -5624,7 +5639,28 @@ bool VT220LoadConfig(VT220* vt, const VT220NVR* nvr)
 		return false;
 	}
 
+	/* validate config for corruption */
+	if(nvr->format > 11) {
+		return false;
+	}
+	if(nvr->port > 2) {
+		return false;
+	}
+	if(nvr->language > 2) {
+		return false;
+	}
+	if(nvr->xoff > 2) {
+		return false;
+	}
+	if(nvr->printer_mode > 2) {
+		return false;
+	}
+	if(nvr->printer_data_type > 2) {
+		return false;
+	}
+
 	memcpy(&vt->config_nvr, nvr, sizeof(VT220NVR));
+
 	VT220HardReset(vt);
 
 	return true;
