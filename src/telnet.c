@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #ifdef _WIN32
+#define	FD_SETSIZE	256
 #include <winsock2.h>
 #else
 #include <netdb.h>
@@ -469,6 +470,7 @@ void TELNETDisconnect(TELNET* telnet)
 		close(telnet->socket);
 		telnet->socket = -1;
 	}
+	telnet->state = 0;
 }
 
 #ifdef USE_GETADDRINFO_A
@@ -535,6 +537,7 @@ void TELNETPollConnect(TELNET* telnet)
 
 	if(telnet->socket >= FD_SETSIZE) {
 		TELNETRxString(telnet, "Socket handle out of range\r\n");
+		LOG("[TELNET] Socket = %d, FD_SETSIZE = %d\n", telnet->socket, FD_SETSIZE);
 		TELNETDisconnect(telnet);
 		return;
 	}
