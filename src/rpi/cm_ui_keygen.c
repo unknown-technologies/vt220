@@ -1,5 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include <sys/mman.h>
 
 #include "spf.h"
 #include "cm.h"
@@ -104,11 +106,33 @@ void CMKeyGenerationMenuCreate(SPFPanel* self)
 	SPFSetWidgets(self, this->widgets);
 
 	SPFSetPanelTitle(self, "SSH Keypair Generation");
+
+	/* lock page in memory to avoid swapping the passphrase to disk */
+	size_t size = sizeof(CMKeyGenerationMenu);
+	int pagesize = sysconf(_SC_PAGESIZE);
+	if(size % pagesize) {
+		size += pagesize - (size % pagesize);
+	}
+	mlock(this, size);
 }
 
 void CMKeyGenerationMenuDestroy(SPFPanel* self)
 {
 	CMKeyGenerationMenu* this = (CMKeyGenerationMenu*) SPFGetPanelUserData(self);
+
+	if(this) {
+		/* first clear the passphrase from memory */
+		memset(this->passphrase_1, 0, sizeof(this->passphrase_1));
+		memset(this->passphrase_2, 0, sizeof(this->passphrase_2));
+
+		/* only then unlock the range */
+		size_t size = sizeof(CMKeyGenerationMenu);
+		int pagesize = sysconf(_SC_PAGESIZE);
+		if(size % pagesize) {
+			size += pagesize - (size % pagesize);
+		}
+		munlock(this, size);
+	}
 
 	free(this);
 }
@@ -140,5 +164,8 @@ void CMiCreateKeyGenerationMenu(CM* self, CMKEY* key)
 	}
 
 	CMKeyGenerationMenu* this = (CMKeyGenerationMenu*) SPFGetPanelUserData(panel);
+	if(!this) {
+		return;
+	}
 	this->key = key;
 }
