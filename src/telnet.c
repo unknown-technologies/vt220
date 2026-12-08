@@ -282,6 +282,8 @@ void TELNETConnect(TELNET* telnet, const char* hostname, int port)
 
 void TELNETConnectTo(TELNET* telnet, struct sockaddr* target, int addr_size)
 {
+	telnet->connected = 0;
+
 	telnet->socket = socket(AF_INET, SOCK_STREAM, 0);
 	if(telnet->socket == -1) {
 		const char* str = geterror();
@@ -379,8 +381,7 @@ void TELNETPollConnect(TELNET* telnet)
 	int sel = select(telnet->socket + 1, NULL, &wfds, NULL, &timeout);
 	if(sel == -1) {
 		const char* str = geterror();
-		close(telnet->socket);
-		telnet->socket = -1;
+		TELNETDisconnect(telnet);
 		TELNETRxError(telnet, "select", str);
 		return;
 	} else if(sel == 0) {
@@ -395,13 +396,12 @@ void TELNETPollConnect(TELNET* telnet)
 		socklen_t len = sizeof(err);
 #endif
 		if(getsockopt(telnet->socket, SOL_SOCKET, SO_ERROR, WINCAST &err, &len) == -1) {
-			close(telnet->socket);
-			telnet->socket = -1;
-			TELNETRxError(telnet, "connect", strerror(errno));
+			int error = errno;
+			TELNETDisconnect(telnet);
+			TELNETRxError(telnet, "connect", strerror(error));
 			return;
 		} else if(err != 0) {
-			close(telnet->socket);
-			telnet->socket = -1;
+			TELNETDisconnect(telnet);
 			TELNETRxError(telnet, "connect", strerror(err));
 			return;
 		}
@@ -485,8 +485,7 @@ int TELNETDrainTX(TELNET* telnet, int immediate)
 			}
 
 			const char* str = geterror();
-			close(telnet->socket);
-			telnet->socket = -1;
+			TELNETDisconnect(telnet);
 			TELNETRxError(telnet, "send", str);
 			return 0;
 		} else {
@@ -541,8 +540,7 @@ void TELNETSendRaw(TELNET* telnet, unsigned char c, int immediate)
 		}
 
 		const char* str = geterror();
-		close(telnet->socket);
-		telnet->socket = -1;
+		TELNETDisconnect(telnet);
 		TELNETRxError(telnet, "send", str);
 	}
 }
@@ -837,12 +835,10 @@ void TELNETPoll(TELNET* telnet)
 		}
 
 		const char* str = geterror();
-		close(telnet->socket);
-		telnet->socket = -1;
+		TELNETDisconnect(telnet);
 		TELNETRxError(telnet, "recv", str);
 	} else if(n == 0) {
-		close(telnet->socket);
-		telnet->socket = -1;
+		TELNETDisconnect(telnet);
 		TELNETRxString(telnet, "Disconnected");
 	} else if(telnet->rxe && telnet->rx) {
 		telnet->bufsz = n;
