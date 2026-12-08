@@ -296,6 +296,10 @@ void CMOpenTTY(CM* self, const char* path)
 
 void CMSetVisible(CM* self, int visible)
 {
+	if(self->visible == visible) {
+		return;
+	}
+
 	self->visible = visible;
 	if(visible) {
 		CMShow(self);
@@ -398,7 +402,10 @@ void CMConnect(CM* self, int id)
 			VT220ClearComm(vt);
 
 			if(!PTYOpen(&self->pty, argv, self->envp)) {
-				SPFShowError(&self->spf, "No executable found for PTY session");
+				/* NOTE: the PTYOpen call might produce an error message, which will only be visible if
+				 * the user presses DATA/TALK to switch to the session */
+				SPFShowError(&self->spf, "Failed to open PTY session");
+				self->mode = CM_MODE_NONE;
 				self->current_connection = -1;
 			} else {
 				CMSetVisible(self, 0);
@@ -410,6 +417,7 @@ void CMConnect(CM* self, int id)
 
 			VT220ClearComm(vt);
 
+			/* NOTE: any errors during TTYOpen will be shown on the VT directly */
 			if(TTYOpen(&self->tty, con->target) && !(vt->mode & DECINIT)) {
 				VT220CursorHome(vt);
 				VT220EraseScreen(vt);
@@ -426,6 +434,7 @@ void CMConnect(CM* self, int id)
 			VT220SaveCursor(vt);
 			VT220ClearComm(vt);
 
+			/* NOTE: any errors during connection will be shown on the VT directly */
 			TELNETConnect(&self->telnet, con->target, con->port);
 			CMSetVisible(self, 0);
 			break;
@@ -455,7 +464,9 @@ void CMConnect(CM* self, int id)
 			CMSetVisible(self, 0);
 			break;
 		default:
-			CMSetVisible(self, 1);
+			SPFShowError(&self->spf, "Invalid connection type");
+			self->mode = CM_MODE_NONE;
+			self->current_connection = -1;
 			break;
 	}
 }
