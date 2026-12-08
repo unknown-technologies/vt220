@@ -854,6 +854,9 @@ bool SSHGenerateKey(char* passphrase, char** private_key, char** public_key)
 	ASSERT(private_key);
 	ASSERT(public_key);
 
+	*private_key = NULL;
+	*public_key = NULL;
+
 	if(ssh_pki_generate_key(SSH_KEYTYPE_ED25519, NULL, &private) == SSH_ERROR) {
 		return false;
 	}
@@ -873,12 +876,16 @@ bool SSHGenerateKey(char* passphrase, char** private_key, char** public_key)
 	ssh_string_free_char(public_b64);
 	ssh_key_free(public);
 
+	if(!*public_key) {
+		/* strdup failed */
+		ssh_key_free(private);
+		return false;
+	}
+
 	if(ssh_pki_export_privkey_base64_format(private, passphrase, NULL, NULL, &private_b64, SSH_FILE_FORMAT_OPENSSH)
 			== SSH_ERROR) {
-		if(*public_key) {
-			free(*public_key);
-			*public_key = NULL;
-		}
+		free(*public_key);
+		*public_key = NULL;
 		ssh_key_free(private);
 		return false;
 	}
@@ -887,6 +894,13 @@ bool SSHGenerateKey(char* passphrase, char** private_key, char** public_key)
 	ssh_string_free_char(private_b64);
 
 	ssh_key_free(private);
+
+	if(!*private_key) {
+		/* strdup failed */
+		free(*public_key);
+		*public_key = NULL;
+		return false;
+	}
 
 	return true;
 }
