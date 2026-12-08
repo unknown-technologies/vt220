@@ -228,7 +228,9 @@ void TELNETRequestLocalOption(TELNET* telnet, unsigned char option, bool enable)
 	TELNETSendRaw(telnet, enable ? WILL : WONT, 0);
 	TELNETSendRaw(telnet, option, 1);
 
-	telnet->local_options_requested |= 1L << option;
+	if(option < 64) {
+		telnet->local_options_requested |= 1LL << option;
+	}
 }
 
 void TELNETRequestRemoteOption(TELNET* telnet, unsigned char option, bool enable)
@@ -238,7 +240,9 @@ void TELNETRequestRemoteOption(TELNET* telnet, unsigned char option, bool enable
 	TELNETSendRaw(telnet, enable ? DO : DONT, 0);
 	TELNETSendRaw(telnet, option, 1);
 
-	telnet->remote_options_requested |= 1L << option;
+	if(option < 64) {
+		telnet->remote_options_requested |= 1LL << option;
+	}
 }
 
 void TELNETConnected(TELNET* telnet)
@@ -434,7 +438,7 @@ void TELNETBreak(TELNET* telnet)
 
 void TELNETResize(TELNET* telnet, unsigned int width, unsigned int height)
 {
-	if(telnet->local_options & (1L << NAWS)) {
+	if(telnet->local_options & (1LL << NAWS)) {
 		LOG("[TELNET] TX SB %s [%d]\n", TELNETGetOptionName(NAWS), NAWS);
 		TELNETSendRaw(telnet, IAC, 0);
 		TELNETSendRaw(telnet, SB, 0);
@@ -680,9 +684,9 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 		case STATE_WILL:
 			telnet->state = STATE_TEXT;
 			LOG("[TELNET] RX WILL %s [%d]\n", TELNETGetOptionName(c), c);
-			if(telnet->remote_options_requested & (1L << c)) {
-				telnet->remote_options_requested &= ~(1L << c);
-				telnet->remote_options |= 1L << c;
+			if(c < 64 && telnet->remote_options_requested & (1LL << c)) {
+				telnet->remote_options_requested &= ~(1LL << c);
+				telnet->remote_options |= 1LL << c;
 			} else {
 				switch(c) {
 					case SUPPRESS_GA:
@@ -690,14 +694,18 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 					case ECHO:
 					case TERMINAL_TYPE:
 						LOG("[TELNET] TX DO %s [%d]\n", TELNETGetOptionName(c), c);
-						telnet->remote_options |= 1L << c;
+						if(c < 64) {
+							telnet->remote_options |= 1LL << c;
+						}
 						TELNETSendRaw(telnet, IAC, 0);
 						TELNETSendRaw(telnet, DO, 0);
 						TELNETSendRaw(telnet, c, 1);
 						break;
 					default:
 						LOG("[TELNET] TX DONT %s [%d]\n", TELNETGetOptionName(c), c);
-						telnet->remote_options &= ~(1L << c);
+						if(c < 64) {
+							telnet->remote_options &= ~(1LL << c);
+						}
 						TELNETSendRaw(telnet, IAC, 0);
 						TELNETSendRaw(telnet, DONT, 0);
 						TELNETSendRaw(telnet, c, 1);
@@ -708,12 +716,14 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 		case STATE_WONT:
 			telnet->state = STATE_TEXT;
 			LOG("[TELNET] RX WONT %s [%d]\n", TELNETGetOptionName(c), c);
-			if(telnet->remote_options_requested & (1L << c)) {
-				telnet->remote_options_requested &= ~(1L << c);
-				telnet->remote_options &= ~(1L << c);
+			if(c < 64 && telnet->remote_options_requested & (1LL << c)) {
+				telnet->remote_options_requested &= ~(1LL << c);
+				telnet->remote_options &= ~(1LL << c);
 			} else {
 				LOG("[TELNET] TX DONT %s [%d]\n", TELNETGetOptionName(c), c);
-				telnet->remote_options &= ~(1L << c);
+				if(c < 64) {
+					telnet->remote_options &= ~(1LL << c);
+				}
 				TELNETSendRaw(telnet, IAC, 0);
 				TELNETSendRaw(telnet, DONT, 0);
 				TELNETSendRaw(telnet, c, 1);
@@ -722,9 +732,9 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 		case STATE_DO:
 			telnet->state = STATE_TEXT;
 			LOG("[TELNET] RX DO %s [%d]\n", TELNETGetOptionName(c), c);
-			if(telnet->local_options_requested & (1L << c)) {
-				telnet->local_options_requested &= ~(1L << c);
-				telnet->local_options |= 1L << c;
+			if(c < 64 && telnet->local_options_requested & (1LL << c)) {
+				telnet->local_options_requested &= ~(1LL << c);
+				telnet->local_options |= 1LL << c;
 			} else {
 				switch(c) {
 					case TRANSMIT_BINARY:
@@ -733,14 +743,18 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 					case NAWS:
 					case NEW_ENVIRON:
 						LOG("[TELNET] TX WILL %s [%d]\n", TELNETGetOptionName(c), c);
-						telnet->local_options |= 1L << c;
+						if(c < 64) {
+							telnet->local_options |= 1LL << c;
+						}
 						TELNETSendRaw(telnet, IAC, 0);
 						TELNETSendRaw(telnet, WILL, 0);
 						TELNETSendRaw(telnet, c, 1);
 						break;
 					default:
 						LOG("[TELNET] TX WONT %s [%d]\n", TELNETGetOptionName(c), c);
-						telnet->local_options &= ~(1L << c);
+						if(c < 64) {
+							telnet->local_options &= ~(1LL << c);
+						}
 						TELNETSendRaw(telnet, IAC, 0);
 						TELNETSendRaw(telnet, WONT, 0);
 						TELNETSendRaw(telnet, c, 1);
@@ -751,9 +765,9 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 		case STATE_DONT:
 			telnet->state = STATE_TEXT;
 			LOG("[TELNET] DONT %s [%d]\n", TELNETGetOptionName(c), c);
-			if(telnet->local_options_requested & (1L << c)) {
-				telnet->local_options_requested &= ~(1L << c);
-				telnet->local_options |= ~(1L << c);
+			if(c < 64 && telnet->local_options_requested & (1LL << c)) {
+				telnet->local_options_requested &= ~(1LL << c);
+				telnet->local_options |= ~(1LL << c);
 			} else {
 				LOG("[TELNET] TX WONT %s [%d]\n", TELNETGetOptionName(c), c);
 				TELNETSendRaw(telnet, IAC, 0);
