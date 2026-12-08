@@ -264,8 +264,6 @@ void TELNETConnect(TELNET* telnet, const char* hostname, int port)
 	struct hostent* he;
 	memset(&sin, 0, sizeof(sin));
 
-	telnet->socket = -1;
-
 	if(telnet->state == STATE_FAIL) {
 		return;
 	}
@@ -286,7 +284,25 @@ void TELNETConnect(TELNET* telnet, const char* hostname, int port)
 
 void TELNETConnectTo(TELNET* telnet, struct sockaddr* target, int addr_size)
 {
-	telnet->connected = 0;
+	if(telnet->state == STATE_FAIL) {
+		return;
+	}
+
+	/* always disconnect first */
+	TELNETDisconnect(telnet);
+
+	/* clear complete TELNET state */
+	telnet->state = 0;
+	telnet->local_options = 0;
+	telnet->local_options_requested = 0;
+	telnet->remote_options = 0;
+	telnet->remote_options_requested = 0;
+	telnet->read_ptr = 0;
+	telnet->write_ptr = 0;
+	telnet->count = 0;
+	telnet->sb_write_ptr = 0;
+	telnet->bufsz = 0;
+	telnet->bufrd = 0;
 
 	telnet->socket = socket(AF_INET, SOCK_STREAM, 0);
 	if(telnet->socket == -1) {
