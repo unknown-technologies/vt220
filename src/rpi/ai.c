@@ -26,6 +26,9 @@ bool AIInit(void (*callback)(s16* buffer, unsigned int frames))
 {
 	int err;
 
+	quit_thread = false;
+	quit_ack = false;
+
 	fill_buffer = callback;
 
 	if((err = snd_pcm_open(&handle, device, SND_PCM_STREAM_PLAYBACK, 0)) < 0) {
@@ -38,6 +41,7 @@ bool AIInit(void (*callback)(s16* buffer, unsigned int frames))
 	if((err = snd_pcm_set_params(handle, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED,
 					CHANNELS, 48000, 0, 35000)) < 0) {
 		printf("[AI] Failed to select sample format: %s\n", snd_strerror(err));
+		quit_ack = true;
 		AIDestroy();
 		return false;
 	}
