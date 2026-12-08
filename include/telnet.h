@@ -31,6 +31,7 @@ typedef struct {
 	/* sb buffer */
 	unsigned char*	sb_buf;
 	int		sb_write_ptr;
+	bool		sb_overflow;
 
 	/* rx buffer */
 	unsigned char*	rxbuf;

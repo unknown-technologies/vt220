@@ -775,6 +775,10 @@ void TELNETProcessSB(TELNET* telnet)
 	if(telnet->sb_write_ptr < 2) {
 		LOG("[TELNET] SB failed: no option name / command received\n");
 		return;
+	} else if(telnet->sb_overflow) {
+		LOG("[TELNET] SB %s [%d] failed: subnegotiation too long\n", TELNETGetOptionName(telnet->sb_buf[0]),
+				telnet->sb_buf[0]);
+		return;
 	}
 
 	LOG("[TELNET] RX SB %s [%d]\n", TELNETGetOptionName(telnet->sb_buf[0]), telnet->sb_buf[0]);
@@ -889,6 +893,7 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 				case SB:
 					telnet->state = STATE_SB;
 					telnet->sb_write_ptr = 0;
+					telnet->sb_overflow = false;
 					break;
 				default:
 					telnet->state = STATE_TEXT;
@@ -997,6 +1002,8 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 				default:
 					if(telnet->sb_write_ptr < BUFFER_SIZE) {
 						telnet->sb_buf[telnet->sb_write_ptr++] = c;
+					} else {
+						telnet->sb_overflow = true;
 					}
 			}
 			break;
@@ -1010,6 +1017,8 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 					telnet->state = STATE_SB;
 					if(telnet->sb_write_ptr < BUFFER_SIZE) {
 						telnet->sb_buf[telnet->sb_write_ptr++] = IAC;
+					} else {
+						telnet->sb_overflow = true;
 					}
 					break;
 				default:
