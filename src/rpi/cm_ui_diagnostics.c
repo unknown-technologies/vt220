@@ -28,7 +28,10 @@ void CMDiagnosticsMenuCreate(SPFPanel* self)
 
 	memset(this, 0, sizeof(CMDiagnosticsMenu));
 
-	getifaddrs(&this->addrs);
+	if(getifaddrs(&this->addrs) == -1) {
+		SPFShowError(SPFGet(self), "Failed to get interface addresses");
+		this->addrs = NULL;
+	}
 
 	SPFSetPanelUserData(self, (void*) this);
 
