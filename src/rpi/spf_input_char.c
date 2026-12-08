@@ -67,7 +67,7 @@ bool SPFProcessInputChar(SPFInputChar* self, u16 key)
 					key = key - 'a' + 'A';
 				}
 				if(self->allowed_chars) {
-					char* found = strchr(self->allowed_chars, (char) key);
+					const char* found = strchr(self->allowed_chars, (char) key);
 					if(!found) {
 						return false;
 					}
