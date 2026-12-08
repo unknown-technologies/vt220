@@ -10,6 +10,11 @@
 #include <string.h>
 #include <libssh/libssh.h>
 
+#ifndef _WIN32
+#include <unistd.h>
+#include <sys/mman.h>
+#endif
+
 #include "vt.h"
 #include "ssh.h"
 
@@ -35,23 +40,58 @@
 static const unsigned char pty_modes[] = {
 };
 
-void SSHInit(SSH* self)
+bool SSHInit(SSH* self)
 {
 	memset(self, 0, sizeof(SSH));
+
+#ifndef _WIN32
+	size_t size = BUFFER_SIZE;
+	int pagesize = sysconf(_SC_PAGESIZE);
+	if(size % pagesize) {
+		size += pagesize - (size % pagesize);
+	}
+	self->input_buffer = (char*) malloc(size);
+	mlock(self->input_buffer, size);
+#else
 	self->input_buffer = (char*) malloc(BUFFER_SIZE);
+#endif
+
+	if(!self->input_buffer) {
+		return false;
+	}
+
 	self->input_end = 0;
 
 	self->rxbuf = (unsigned char*) malloc(SSH_BUFFER_SIZE);
 	self->bufsz = 0;
 	self->bufrd = 0;
 
+	if(!self->rxbuf) {
+#ifndef _WIN32
+		munlock(self->input_buffer, size);
+#endif
+		free(self->input_buffer);
+		return false;
+	}
+
 	self->width = 80;
 	self->height = 24;
+
+	return true;
 }
 
 void SSHDestroy(SSH* self)
 {
 	SSHDisconnect(self);
+#ifndef _WIN32
+	size_t size = BUFFER_SIZE;
+	int pagesize = sysconf(_SC_PAGESIZE);
+	if(size % pagesize) {
+		size += pagesize - (size % pagesize);
+	}
+	memset(self->input_buffer, 0, size);
+	munlock(self->input_buffer, size);
+#endif
 	free(self->rxbuf);
 	free(self->input_buffer);
 }
@@ -97,6 +137,9 @@ void SSHConnect(SSH* self, const char* hostname, int port, const char* username)
 
 void SSHDisconnect(SSH* self)
 {
+	/* make sure the input buffer is always cleared of any passphrases/passwords */
+	memset(self->input_buffer, 0, BUFFER_SIZE);
+
 	if(self->hostkey_hash) {
 		ssh_clean_pubkey_hash(&self->hostkey_hash);
 	}
@@ -392,6 +435,7 @@ void SSHPoll(SSH* self)
 								}
 								SSHRxString(self, "\r\nTrust host? [N]\b\b");
 								memset(self->input_buffer, 0, BUFFER_SIZE);
+								self->input_buffer[0] = 'N';
 								self->hostkey_hash = hash;
 								self->hostkey_len = hlen;
 								break;
@@ -533,6 +577,7 @@ void SSHPoll(SSH* self)
 			if(!self->privkey) {
 				result = ssh_pki_import_privkey_base64(self->private_key, self->input_buffer, NULL, NULL,
 						&self->privkey);
+
 				if(result == SSH_ERROR) {
 					SSHRxString(self, "Failed to decode private key (wrong passphrase?)\r\n");
 

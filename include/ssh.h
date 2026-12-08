@@ -42,7 +42,7 @@ typedef struct {
 	void		(*add_hostkey)(void* userdata, unsigned char* key, int len);
 } SSH;
 
-void	SSHInit(SSH* self);
+bool	SSHInit(SSH* self);
 void	SSHDestroy(SSH* self);
 void	SSHConnect(SSH* self, const char* hostname, int port, const char* username);
 void	SSHDisconnect(SSH* self);
