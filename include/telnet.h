@@ -7,6 +7,8 @@
 #include <winsock2.h>
 #else
 #include <sys/socket.h>
+#include <netdb.h>
+#define	USE_GETADDRINFO_A
 #endif
 
 typedef struct {
@@ -35,6 +37,15 @@ typedef struct {
 	unsigned int	bufsz;
 	unsigned int	bufrd;
 
+#ifdef USE_GETADDRINFO_A
+	/* asynchronous DNS lookup */
+	struct addrinfo	hints;
+	struct gaicb	lookup;
+	char*		hostname;
+	unsigned int	port;
+	struct addrinfo* next_addr;
+#endif
+
 	void*		userdata;
 	void		(*rx)(void* userdata, unsigned char c);
 	bool		(*rxe)(void* userdata);
@@ -43,7 +54,7 @@ typedef struct {
 void TELNETInit(TELNET* telnet);
 void TELNETDestroy(TELNET* telnet);
 void TELNETConnect(TELNET* telnet, const char* hostname, int port);
-void TELNETConnectTo(TELNET* telnet, struct sockaddr* target, int addr_size);
+bool TELNETConnectTo(TELNET* telnet, int family, struct sockaddr* target, int addr_size);
 void TELNETDisconnect(TELNET* telnet);
 void TELNETSetUserData(TELNET* telnet, void* userdata);
 void TELNETSend(TELNET* telnet, unsigned char c);

@@ -40,6 +40,7 @@ CFLAGS		+=	$(OPT) -Wall -Wextra -Wformat -Werror=format-security \
 			-ffunction-sections -fdata-sections \
 			$(INCLUDE) -DUNIX -DRPI -DUSE_SSH \
 			-D_XOPEN_SOURCE=600 -D_DEFAULT_SOURCE \
+			-D_GNU_SOURCE \
 			-DGL_GLEXT_PROTOTYPES \
 			-DREVISION=\"$(REVISION)\" \
 			-DCOMMIT=\"$(COMMIT)\" \

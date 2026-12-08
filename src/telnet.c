@@ -60,6 +60,8 @@
 #define	STATE_SB	6
 #define	STATE_SB_IAC	7
 #define	STATE_FAIL	10
+#define	STATE_RESOLVE	11
+#define	STATE_CONNECT	12
 
 #define	BUFFER_SIZE	512
 
@@ -248,6 +250,7 @@ void TELNETRequestRemoteOption(TELNET* telnet, unsigned char option, bool enable
 void TELNETConnected(TELNET* telnet)
 {
 	telnet->connected = 1;
+	telnet->state = STATE_TEXT;
 	TELNETRxString(telnet, "Connected.\r\n");
 	TELNETRequestLocalOption(telnet, SUPPRESS_GA, true);
 	TELNETRequestRemoteOption(telnet, SUPPRESS_GA, true);
@@ -258,6 +261,7 @@ void TELNETConnected(TELNET* telnet)
 	TELNETRequestLocalOption(telnet, NAWS, true);
 }
 
+#ifndef USE_GETADDRINFO_A
 void TELNETConnect(TELNET* telnet, const char* hostname, int port)
 {
 	struct sockaddr_in sin;
@@ -267,6 +271,9 @@ void TELNETConnect(TELNET* telnet, const char* hostname, int port)
 	if(telnet->state == STATE_FAIL) {
 		return;
 	}
+
+	/* always disconnect first */
+	TELNETDisconnect(telnet);
 
 	he = gethostbyname(hostname);
 	if(!he) {
@@ -279,10 +286,10 @@ void TELNETConnect(TELNET* telnet, const char* hostname, int port)
 	sin.sin_port = htons(port);
 	sin.sin_addr = *((struct in_addr*) he->h_addr);
 
-	TELNETConnectTo(telnet, (struct sockaddr*) &sin, sizeof(struct sockaddr_in));
+	TELNETConnectTo(telnet, AF_INET, (struct sockaddr*) &sin, sizeof(struct sockaddr_in));
 }
-
-void TELNETConnectTo(TELNET* telnet, struct sockaddr* target, int addr_size)
+#else
+void TELNETConnect(TELNET* telnet, const char* hostname, int port)
 {
 	if(telnet->state == STATE_FAIL) {
 		return;
@@ -290,6 +297,62 @@ void TELNETConnectTo(TELNET* telnet, struct sockaddr* target, int addr_size)
 
 	/* always disconnect first */
 	TELNETDisconnect(telnet);
+
+	/* make sure the hostname stays there until our resolution is complete */
+	if(telnet->hostname) {
+		free(telnet->hostname);
+	}
+
+	telnet->hostname = strdup(hostname);
+	if(!telnet->hostname) {
+		TELNETRxError(telnet, "strdup", strerror(errno));
+		return;
+	}
+
+	telnet->port = port;
+
+	TELNETRxString(telnet, "Resolving hostname ");
+	TELNETRxString(telnet, telnet->hostname);
+	TELNETRxString(telnet, " ...\r\n");
+
+	memset(&telnet->hints, 0, sizeof(telnet->hints));
+
+	telnet->hints.ai_family = AF_UNSPEC;     /* allow IPv4 or IPv6 */
+	telnet->hints.ai_socktype = SOCK_STREAM; /* we need TCP only */
+	telnet->hints.ai_flags = AI_NUMERICSERV; /* probably irrelevant */
+	telnet->hints.ai_protocol = 0; /* any protocol */
+	telnet->hints.ai_canonname = NULL;
+	telnet->hints.ai_addr = NULL;
+	telnet->hints.ai_next = NULL;
+
+	telnet->lookup.ar_name = hostname;
+	telnet->lookup.ar_service = NULL;
+	telnet->lookup.ar_request = &telnet->hints;
+	telnet->lookup.ar_result = NULL;
+
+	struct gaicb* lookup = { &telnet->lookup };
+
+	int error = getaddrinfo_a(GAI_NOWAIT, &lookup, 1, NULL);
+	if(error) {
+		free(telnet->hostname);
+		telnet->hostname = NULL;
+		TELNETRxError(telnet, "Hostname resolution", gai_strerror(error));
+		return;
+	}
+
+	telnet->state = STATE_RESOLVE;
+}
+#endif
+
+bool TELNETConnectTo(TELNET* telnet, int family, struct sockaddr* target, int addr_size)
+{
+	if(telnet->state == STATE_FAIL) {
+		return false;
+	}
+
+	if(telnet->state != STATE_CONNECT) {
+		TELNETDisconnect(telnet);
+	}
 
 	/* clear complete TELNET state */
 	telnet->state = 0;
@@ -304,11 +367,18 @@ void TELNETConnectTo(TELNET* telnet, struct sockaddr* target, int addr_size)
 	telnet->bufsz = 0;
 	telnet->bufrd = 0;
 
-	telnet->socket = socket(AF_INET, SOCK_STREAM, 0);
+	telnet->socket = socket(family, SOCK_STREAM, 0);
 	if(telnet->socket == -1) {
+#ifdef USE_GETADDRINFO_A
+		if(errno == ENETUNREACH || errno == EAFNOSUPPORT) {
+			close(telnet->socket);
+			telnet->socket = -1;
+			return false;
+		}
+#endif
 		const char* str = geterror();
 		TELNETRxError(telnet, "socket", str);
-		return;
+		return false;
 	}
 
 #ifdef _WIN32
@@ -318,7 +388,7 @@ void TELNETConnectTo(TELNET* telnet, struct sockaddr* target, int addr_size)
 		close(telnet->socket);
 		telnet->socket = -1;
 		TELNETRxError(telnet, "ioctlsocket", str);
-		return;
+		return false;
 	}
 #else
 	int flags = fcntl(telnet->socket, F_GETFL, 0);
@@ -327,7 +397,7 @@ void TELNETConnectTo(TELNET* telnet, struct sockaddr* target, int addr_size)
 		close(telnet->socket);
 		telnet->socket = -1;
 		TELNETRxError(telnet, "fcntl", str);
-		return;
+		return false;
 	}
 
 	if(fcntl(telnet->socket, F_SETFL, flags | O_NONBLOCK) == -1) {
@@ -335,7 +405,7 @@ void TELNETConnectTo(TELNET* telnet, struct sockaddr* target, int addr_size)
 		close(telnet->socket);
 		telnet->socket = -1;
 		TELNETRxError(telnet, "fcntl", str);
-		return;
+		return false;
 	}
 #endif
 
@@ -355,25 +425,98 @@ void TELNETConnectTo(TELNET* telnet, struct sockaddr* target, int addr_size)
 #else
 		if(errno != EINPROGRESS) {
 #endif
+#ifdef USE_GETADDRINFO_A
+			if(errno == ENETUNREACH || errno == EAFNOSUPPORT || errno == EINVAL) {
+				close(telnet->socket);
+				telnet->socket = -1;
+				return false;
+			}
+#endif
+
 			const char* str = geterror();
 			close(telnet->socket);
 			telnet->socket = -1;
 			TELNETRxError(telnet, "connect", str);
-			return;
+			return false;
 		}
 	} else {
 		TELNETConnected(telnet);
 	}
+
+	return true;
 }
 
 void TELNETDisconnect(TELNET* telnet)
 {
+#ifdef USE_GETADDRINFO_A
+	if(telnet->state == STATE_RESOLVE) {
+		gai_cancel(&telnet->lookup);
+	}
+
+	if(telnet->hostname) {
+		free(telnet->hostname);
+		telnet->hostname = NULL;
+	}
+
+	if(telnet->lookup.ar_result) {
+		freeaddrinfo(telnet->lookup.ar_result);
+		telnet->lookup.ar_result = NULL;
+	}
+#endif
+
 	telnet->connected = 0;
 	if(telnet->socket != -1) {
 		close(telnet->socket);
 		telnet->socket = -1;
 	}
 }
+
+#ifdef USE_GETADDRINFO_A
+void TELNETConnectNext(TELNET* telnet)
+{
+	/* this loop must always terminate, because next_addr is a linked list which ends with NULL */
+	while(true) {
+		struct addrinfo* addr = telnet->next_addr;
+		if(!addr) {
+			TELNETRxString(telnet, "Failed to connect to host\r\n");
+			TELNETDisconnect(telnet);
+			return;
+		}
+		switch(addr->ai_family) {
+			case AF_INET:
+				((struct sockaddr_in*) addr->ai_addr)->sin_port = htons(telnet->port);
+				break;
+			case AF_INET6:
+				((struct sockaddr_in6*) addr->ai_addr)->sin6_port = htons(telnet->port);
+				break;
+		}
+		telnet->next_addr = addr->ai_next;
+
+#ifdef DEBUG
+		char buf[256];
+		int err = getnameinfo(addr->ai_addr, addr->ai_addrlen, buf, sizeof(buf), NULL, 0, NI_NUMERICHOST);
+		if(err) {
+			printf("[TELNET] getnameinfo(): %s", gai_strerror(err));
+		} else {
+			const char* af = "unknown";
+			switch(addr->ai_family) {
+				case AF_INET:
+					af = "IPv4";
+					break;
+				case AF_INET6:
+					af = "IPv6";
+					break;
+			}
+			printf("[TELNET] Trying to connect to %s (%s)\n", buf, af);
+		}
+#endif
+
+		if(TELNETConnectTo(telnet, addr->ai_family, addr->ai_addr, addr->ai_addrlen)) {
+			break;
+		}
+	}
+}
+#endif
 
 #ifdef _WIN32
 #define	WINCAST	(char*)
@@ -385,6 +528,10 @@ void TELNETPollConnect(TELNET* telnet)
 {
 	fd_set wfds;
 	struct timeval timeout;
+
+	if(telnet->state == STATE_RESOLVE) {
+		return;
+	}
 
 	if(telnet->socket >= FD_SETSIZE) {
 		TELNETRxString(telnet, "Socket handle out of range\r\n");
@@ -417,6 +564,16 @@ void TELNETPollConnect(TELNET* telnet)
 #endif
 		if(getsockopt(telnet->socket, SOL_SOCKET, SO_ERROR, WINCAST &err, &len) == -1) {
 			int error = errno;
+#ifdef USE_GETADDRINFO_A
+			if(error == ENETUNREACH || error == EAFNOSUPPORT) {
+				close(telnet->socket);
+				telnet->socket = -1;
+
+				TELNETConnectNext(telnet);
+				return;
+			}
+#endif
+
 			TELNETDisconnect(telnet);
 			TELNETRxError(telnet, "connect", strerror(error));
 			return;
@@ -525,7 +682,7 @@ void TELNETSendRaw(TELNET* telnet, unsigned char c, int immediate)
 
 	if(!telnet->connected) {
 		TELNETPollConnect(telnet);
-		if(telnet->socket == -1) {
+		if(telnet->socket == -1 && telnet->state != STATE_RESOLVE && telnet->state != STATE_CONNECT) {
 			return;
 		}
 
@@ -841,6 +998,32 @@ void TELNETPoll(TELNET* telnet)
 		}
 	}
 
+#ifdef USE_GETADDRINFO_A
+	switch(telnet->state) {
+		case STATE_RESOLVE: {
+			int result = gai_error(&telnet->lookup);
+			if(result == EAI_INPROGRESS) {
+				return;
+			} else if(!result) {
+				/* lookup completed, start connect sequence */
+				TELNETRxString(telnet, "Connecting...\r\n");
+				telnet->next_addr = telnet->lookup.ar_result;
+				telnet->state = STATE_CONNECT;
+				TELNETConnectNext(telnet);
+			} else {
+				TELNETRxError(telnet, "Hostname lookup", gai_strerror(result));
+				TELNETDisconnect(telnet);
+			}
+			return;
+		}
+		case STATE_CONNECT: {
+			TELNETPollConnect(telnet);
+			if(!telnet->connected) {
+				return;
+			}
+		}
+	}
+#endif
 	if(telnet->socket == -1) {
 		return;
 	}
@@ -869,7 +1052,7 @@ void TELNETPoll(TELNET* telnet)
 		TELNETRxError(telnet, "recv", str);
 	} else if(n == 0) {
 		TELNETDisconnect(telnet);
-		TELNETRxString(telnet, "Disconnected");
+		TELNETRxString(telnet, "\r\nDisconnected");
 	} else if(telnet->rxe && telnet->rx) {
 		telnet->bufsz = n;
 		telnet->bufrd = 0;
@@ -889,5 +1072,5 @@ void TELNETPoll(TELNET* telnet)
 
 bool TELNETIsConnected(TELNET* telnet)
 {
-	return telnet->socket != -1;
+	return telnet->state == STATE_RESOLVE || telnet->state == STATE_CONNECT || telnet->socket != -1;
 }
