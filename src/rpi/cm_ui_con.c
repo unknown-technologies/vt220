@@ -94,6 +94,10 @@ static void CMConnectionEditorMenuUpdateWidgets(SPFPanel* self)
 
 	SPFSetWidgets(self, this->widgets);
 	if(focus) {
+		/* Since the only way to change the connection type is by
+		 * entering a value into the mode field, the mode field should
+		 * have the focus. Therefore, the focus widget should always be
+		 * visible at this point. */
 		SPFSetFocus(self, focus);
 	}
 }
