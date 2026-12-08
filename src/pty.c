@@ -403,6 +403,41 @@ void PTYCheckExit(PTY* pty)
 	}
 }
 
+void PTYReapAll(PTY* pty)
+{
+	int status;
+	pid_t result = waitpid(-1, &status, WNOHANG);
+	if(result == -1) {
+		if(errno != ECHILD) {
+			PTYError(pty, "waitpid");
+		}
+	} else if(result == 0) {
+		/* process didn't exit so far */
+		return;
+	} else if(result == pty->pid) {
+		if(WIFEXITED(status)) {
+			char* p = (char*) pty->buf;
+			sprintf(p, "process exited with status %d\r\n", WEXITSTATUS(status));
+			PTYRxString(pty, p);
+			close(pty->master);
+			pty->master = -1;
+			pty->pid = -1;
+		} else if(WIFSIGNALED(status)) {
+			char* p = (char*) pty->buf;
+			char* signame = strsignal(WTERMSIG(status));
+			if(WCOREDUMP(status)) {
+				sprintf(p, "process terminated by signal: %s (core dumped)\r\n", signame);
+			} else {
+				sprintf(p, "process terminated by signal: %s\r\n", signame);
+			}
+			PTYRxString(pty, p);
+			close(pty->master);
+			pty->master = -1;
+			pty->pid = -1;
+		}
+	}
+}
+
 void PTYPoll(PTY* pty)
 {
 	PTYDrainTX(pty);
@@ -506,20 +541,28 @@ void PTYResize(PTY* pty, unsigned int width, unsigned int height)
 	}
 }
 
-/* TODO: this may block forever if the child cannot be killed, like in case of a "D" state */
+/* The waidpid(..., WNOHANG) means it will most likely not get the child at
+ * this point because kill takes some time. As a result, it is absolutely
+ * essential to regularly keep calling PTYReapAll afterwards. This also means
+ * there will be NO proper "process exited" message on the VT! */
 void PTYClose(PTY* pty)
 {
 	if(pty->pid != -1) {
 		if(kill(pty->pid, SIGKILL) == -1) {
-			printf("[PTY] failed to send SIGTERM: %s\n", strerror(errno));
+			int err = errno;
+			printf("[PTY] failed to send SIGKILL: %s\n", strerror(err));
+			PTYRxString(pty, "\r\nFailed to kill process: ");
+			PTYRxString(pty, strerror(err));
 		} else {
 			int status;
-			int result = waitpid(pty->pid, &status, 0);
+			int result = waitpid(pty->pid, &status, WNOHANG);
 			if(result == -1) {
 				printf("[PTY] waitpid failed: %s\n", strerror(errno));
 			} else if(result == 0) {
 				printf("[PTY] waitpid failed because child did not exit yet\n");
 			}
+
+			PTYRxString(pty, "\r\nProcess killed");
 		}
 
 		pty->pid = -1;

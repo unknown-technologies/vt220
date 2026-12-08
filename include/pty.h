@@ -35,6 +35,7 @@ void	PTYResize(PTY* pty, unsigned int width, unsigned int height);
 void	PTYClose(PTY* pty);
 bool	PTYIsAlive(PTY* pty);
 void	PTYSetUserData(PTY* pty, void* userdata);
+void	PTYReapAll(PTY* pty);
 
 void	PTYRxString(PTY* pty, const char* s);
 void	PTYRxError(PTY* pty, const char* what, const char* msg);

@@ -168,6 +168,11 @@ void CMiDisconnected(CM* self)
 
 void CMPoll(CM* self)
 {
+	/* make sure any leftover processes get reaped eventually */
+	if(self->mode != CM_MODE_PTY) {
+		PTYReapAll(&self->pty);
+	}
+
 	switch(self->mode) {
 		case CM_MODE_TTY:
 			TTYPoll(&self->tty);
