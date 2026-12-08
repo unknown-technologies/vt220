@@ -51,14 +51,16 @@ bool SSHInit(SSH* self)
 		size += pagesize - (size % pagesize);
 	}
 	self->input_buffer = (char*) malloc(size);
-	mlock(self->input_buffer, size);
-#else
-	self->input_buffer = (char*) malloc(BUFFER_SIZE);
-#endif
-
 	if(!self->input_buffer) {
 		return false;
 	}
+	mlock(self->input_buffer, size);
+#else
+	self->input_buffer = (char*) malloc(BUFFER_SIZE);
+	if(!self->input_buffer) {
+		return false;
+	}
+#endif
 
 	self->input_end = 0;
 
@@ -163,8 +165,10 @@ void SSHDisconnect(SSH* self)
 	if(self->session) {
 		if(self->state != STATE_DISCONNECTED) {
 			if(self->pty) {
-				ssh_channel_close(self->pty);
+				/* send EOF and close might respond with SSH_AGAIN,
+				 * we ignore it here because we cannot wait anyway */
 				ssh_channel_send_eof(self->pty);
+				ssh_channel_close(self->pty);
 				ssh_channel_free(self->pty);
 				self->pty = NULL;
 			}
