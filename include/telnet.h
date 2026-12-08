@@ -51,7 +51,7 @@ typedef struct {
 	bool		(*rxe)(void* userdata);
 } TELNET;
 
-void TELNETInit(TELNET* telnet);
+bool TELNETInit(TELNET* telnet);
 void TELNETDestroy(TELNET* telnet);
 void TELNETConnect(TELNET* telnet, const char* hostname, int port);
 bool TELNETConnectTo(TELNET* telnet, int family, struct sockaddr* target, int addr_size);

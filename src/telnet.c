@@ -162,7 +162,7 @@ const char* TELNETGetOptionName(unsigned char c)
 	}
 }
 
-void TELNETInit(TELNET* telnet)
+bool TELNETInit(TELNET* telnet)
 {
 	memset(telnet, 0, sizeof(TELNET));
 
@@ -171,15 +171,33 @@ void TELNETInit(TELNET* telnet)
 	telnet->state = 0;
 
 	telnet->buf = (unsigned char*) malloc(BUFFER_SIZE);
+	if(!telnet->buf) {
+		telnet->state = STATE_FAIL;
+		return false;
+	}
 	telnet->read_ptr = 0;
 	telnet->write_ptr = 0;
 	telnet->count = 0;
 
 	/* this buffer is one larger than BUFFER_SIZE for a NUL terminator */
 	telnet->sb_buf = (unsigned char*) malloc(BUFFER_SIZE + 1);
+	if(!telnet->sb_buf) {
+		free(telnet->buf);
+		telnet->buf = NULL;
+		telnet->state = STATE_FAIL;
+		return false;
+	}
 	telnet->sb_write_ptr = 0;
 
 	telnet->rxbuf = (unsigned char*) malloc(TELNET_BUFFER_SIZE);
+	if(!telnet->rxbuf) {
+		free(telnet->sb_buf);
+		free(telnet->buf);
+		telnet->sb_buf = NULL;
+		telnet->buf = NULL;
+		telnet->state = STATE_FAIL;
+		return false;
+	}
 	telnet->bufsz = 0;
 	telnet->bufrd = 0;
 
@@ -187,19 +205,39 @@ void TELNETInit(TELNET* telnet)
 	if(!wsa_initialized) {
 		wsa_initialized = true;
 		if(WSAStartup(MAKEWORD(2, 2), &wsa) != NO_ERROR) {
+			free(telnet->rxbuf);
+			free(telnet->sb_buf);
+			free(telnet->buf);
+			telnet->rxbuf = NULL;
+			telnet->sb_buf = NULL;
+			telnet->buf = NULL;
 			telnet->state = STATE_FAIL;
+			return false;
 		}
 	}
 #endif
+
+	return true;
 }
 
 void TELNETDestroy(TELNET* telnet)
 {
 	TELNETDisconnect(telnet);
 
-	free(telnet->buf);
-	free(telnet->sb_buf);
-	free(telnet->rxbuf);
+	if(telnet->buf) {
+		free(telnet->buf);
+		telnet->buf = NULL;
+	}
+
+	if(telnet->sb_buf) {
+		free(telnet->sb_buf);
+		telnet->sb_buf = NULL;
+	}
+
+	if(telnet->rxbuf) {
+		free(telnet->rxbuf);
+		telnet->rxbuf = NULL;
+	}
 }
 
 void TELNETSetUserData(TELNET* telnet, void* userdata)
