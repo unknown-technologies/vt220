@@ -247,8 +247,10 @@ void TELNETSetUserData(TELNET* telnet, void* userdata)
 
 void TELNETRxString(TELNET* telnet, const char* s)
 {
-	for(; *s; s++) {
-		telnet->rx(telnet->userdata, *s);
+	if(telnet->rx) {
+		for(; *s; s++) {
+			telnet->rx(telnet->userdata, *s);
+		}
 	}
 }
 
@@ -878,7 +880,9 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 					telnet->state = STATE_IAC;
 					break;
 				default:
-					telnet->rx(telnet->userdata, c);
+					if(telnet->rx) {
+						telnet->rx(telnet->userdata, c);
+					}
 					break;
 			}
 			break;
@@ -886,7 +890,9 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 			switch(c) {
 				case IAC:
 					telnet->state = STATE_TEXT;
-					telnet->rx(telnet->userdata, c);
+					if(telnet->rx) {
+						telnet->rx(telnet->userdata, c);
+					}
 					break;
 				case WILL:
 					telnet->state = STATE_WILL;
