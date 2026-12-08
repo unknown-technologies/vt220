@@ -767,7 +767,7 @@ void TELNETProcess(TELNET* telnet, unsigned char c)
 			LOG("[TELNET] DONT %s [%d]\n", TELNETGetOptionName(c), c);
 			if(c < 64 && telnet->local_options_requested & (1LL << c)) {
 				telnet->local_options_requested &= ~(1LL << c);
-				telnet->local_options |= ~(1LL << c);
+				telnet->local_options &= ~(1LL << c);
 			} else {
 				LOG("[TELNET] TX WONT %s [%d]\n", TELNETGetOptionName(c), c);
 				TELNETSendRaw(telnet, IAC, 0);
