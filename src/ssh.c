@@ -100,6 +100,7 @@ void SSHConnect(SSH* self, const char* hostname, int port, const char* username)
 {
 	SSHDisconnect(self);
 
+	ASSERT(hostname);
 	ASSERT(self->session == NULL);
 	ASSERT(self->pty == NULL);
 	ASSERT(self->state == STATE_DISCONNECTED);
@@ -124,13 +125,18 @@ void SSHConnect(SSH* self, const char* hostname, int port, const char* username)
 #ifdef DEBUG
 	int verbosity = SSH_LOG_PROTOCOL;
 	ssh_options_set(self->session, SSH_OPTIONS_LOG_VERBOSITY, &verbosity);
+#else
+	int verbosity = SSH_LOG_NOLOG;
+	ssh_options_set(self->session, SSH_OPTIONS_LOG_VERBOSITY, &verbosity);
 #endif
 	ssh_set_blocking(self->session, 0);
 
 	self->state = STATE_CONNECTING;
 	SSHRxString(self, "Connecting to ");
-	SSHRxString(self, username);
-	SSHRxString(self, "@");
+	if(username) {
+		SSHRxString(self, username);
+		SSHRxString(self, "@");
+	}
 	SSHRxString(self, hostname);
 	SSHRxString(self, "\r\n");
 }
