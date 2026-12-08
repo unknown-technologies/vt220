@@ -458,6 +458,16 @@ bool TELNETConnectTo(TELNET* telnet, int family, struct sockaddr* target, int ad
 		TELNETRxError(telnet, "setsockopt", str);
 	}
 
+	int keepalive = 1;
+#ifdef _WIN32
+	if(setsockopt(telnet->socket, SOL_SOCKET, SO_KEEPALIVE, (char*) &keepalive, sizeof(keepalive)) == -1) {
+#else
+	if(setsockopt(telnet->socket, SOL_SOCKET, SO_KEEPALIVE, &keepalive, sizeof(keepalive)) == -1) {
+#endif
+		const char* str = geterror();
+		TELNETRxError(telnet, "setsockopt", str);
+	}
+
 	if(connect(telnet->socket, target, addr_size) == -1) {
 #ifdef _WIN32
 		if(WSAGetLastError() != WSAEWOULDBLOCK) {
