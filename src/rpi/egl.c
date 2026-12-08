@@ -210,17 +210,32 @@ int EGLInit(EGL* egl, DRM* drm, const GBM* gbm, int samples)
 	const char *egl_exts_client, *egl_exts_dpy, *gl_exts;
 
 #define get_proc_client(ext, name) { \
-		if (has_ext(egl_exts_client, #ext)) \
+		if(has_ext(egl_exts_client, #ext)) { \
 			name = (void *)eglGetProcAddress(#name); \
+		} \
+		if(!name) { \
+			fprintf(stderr, "Failed to obtain EGL routine %s\n", #name); \
+			return -1; \
+		} \
 	}
 #define get_proc_dpy(ext, name) { \
-		if (has_ext(egl_exts_dpy, #ext)) \
+		if(has_ext(egl_exts_dpy, #ext)) { \
 			name = (void *)eglGetProcAddress(#name); \
+		} \
+		if(!name) { \
+			fprintf(stderr, "Failed to obtain EGL routine %s\n", #name); \
+			return -1; \
+		} \
 	}
 
 #define get_proc_gl(ext, name) { \
-		if (has_ext(gl_exts, #ext)) \
+		if(has_ext(gl_exts, #ext)) { \
 			name = (void *)eglGetProcAddress(#name); \
+		} \
+		if(!name) { \
+			fprintf(stderr, "Failed to obtain EGL routine %s\n", #name); \
+			return -1; \
+		} \
 	}
 
 	egl_exts_client = eglQueryString(EGL_NO_DISPLAY, EGL_EXTENSIONS);
