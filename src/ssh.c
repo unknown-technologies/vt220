@@ -465,7 +465,7 @@ void SSHPoll(SSH* self)
 				char* banner = ssh_get_issue_banner(self->session);
 				if(banner) {
 					SSHRxUnixString(self, banner);
-					free(banner);
+					ssh_string_free_char(banner);
 				}
 			}
 			switch(result) {
