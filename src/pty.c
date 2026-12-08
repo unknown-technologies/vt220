@@ -42,20 +42,28 @@ bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 	int fl = fcntl(pty->master, F_GETFL);
 	if(fl == -1) {
 		PTYError(pty, "fcntl");
+		close(pty->master);
+		pty->master = -1;
 		return false;
 	}
 	if(fcntl(pty->master, F_SETFL, fl | O_NONBLOCK)) {
 		PTYError(pty, "fcntl");
+		close(pty->master);
+		pty->master = -1;
 		return false;
 	}
 
 	if(grantpt(pty->master) == -1) {
 		PTYError(pty, "grantpt");
+		close(pty->master);
+		pty->master = -1;
 		return false;
 	}
 
 	if(unlockpt(pty->master) == -1) {
 		PTYError(pty, "unlockpt");
+		close(pty->master);
+		pty->master = -1;
 		return false;
 	}
 
@@ -63,18 +71,25 @@ bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 	char* slave_filename = ptsname(pty->master);
 	if(!slave_filename) {
 		PTYError(pty, "ptsname");
+		close(pty->master);
+		pty->master = -1;
 		return false;
 	}
 
 	int slave = open(slave_filename, O_RDWR);
 	if(slave == -1) {
 		PTYError(pty, "open");
+		close(pty->master);
+		pty->master = -1;
 		return false;
 	}
 
 	struct termios ttyattrs;
 	if(tcgetattr(slave, &ttyattrs)) {
 		PTYError(pty, "tcgetattr");
+		close(slave);
+		close(pty->master);
+		pty->master = -1;
 		return false;
 	}
 
@@ -82,6 +97,9 @@ bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 
 	if(tcsetattr(slave, TCSANOW, &ttyattrs)) {
 		PTYError(pty, "tcsetattr");
+		close(slave);
+		close(pty->master);
+		pty->master = -1;
 		return false;
 	}
 
@@ -108,6 +126,16 @@ bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 	envcnt += 2;
 
 	char** env = (char**) malloc(envcnt * sizeof(char*));
+	if(!env) {
+		PTYError(pty, "malloc");
+#ifndef USE_FORK
+		close(slave);
+#endif
+		close(pty->master);
+		pty->master = -1;
+		return false;
+	}
+
 	memset(env, 0, envcnt * sizeof(char*));
 	char** d = env;
 	for(char* const* p = envp; *p; p++) {
@@ -128,12 +156,19 @@ bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 #ifndef USE_FORK
 	if(posix_spawnp(&pty->pid, *argv, &fd_actions, &attrs, argv, env)) {
 		PTYError(pty, "posix_spawnp");
+		free(env);
+		close(slave);
+		close(pty->master);
+		pty->master = -1;
 		return false;
 	}
 #else
 	pid_t pid = fork();
 	if(pid == -1) {
 		PTYError(pty, "fork");
+		free(env);
+		close(pty->master);
+		pty->master = -1;
 		return false;
 	} else if(pid) {
 		// parent
@@ -225,8 +260,10 @@ bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 
 void PTYRxString(PTY* pty, const char* s)
 {
-	for(; *s; s++) {
-		pty->rx(pty->userdata, *s);
+	if(pty->rx) {
+		for(; *s; s++) {
+			pty->rx(pty->userdata, *s);
+		}
 	}
 }
 
@@ -277,8 +314,7 @@ int PTYDrainTX(PTY* pty)
 			}
 
 			PTYError(pty, "write");
-			close(pty->master);
-			pty->master = -1;
+			PTYClose(pty);
 
 			return 0;
 		} else {
@@ -315,8 +351,7 @@ void PTYSend(PTY* pty, unsigned char c)
 		}
 
 		PTYError(pty, "write");
-		close(pty->master);
-		pty->master = -1;
+		PTYClose(pty);
 	}
 }
 
@@ -342,8 +377,7 @@ void PTYCheckExit(PTY* pty)
 	int result = waitpid(pty->pid, &status, WNOHANG);
 	if(result == -1) {
 		PTYError(pty, "waitpid");
-		close(pty->master);
-		pty->master = -1;
+		PTYClose(pty);
 	} else if(result == 0) {
 		/* process didn't exit so far */
 		return;
