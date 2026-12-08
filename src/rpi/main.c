@@ -224,16 +224,16 @@ static void kb_leds(unsigned int leds)
 	int bits = 0;
 
 	if(leds & VT220_LED_HOLD) {
-		bits = KB_LED_HOLD;
+		bits |= KB_LED_HOLD;
 	}
 	if(leds & VT220_LED_LOCK) {
-		bits = KB_LED_LOCK;
+		bits |= KB_LED_LOCK;
 	}
 	if(leds & VT220_LED_WAIT) {
-		bits = KB_LED_WAIT;
+		bits |= KB_LED_WAIT;
 	}
 	if(leds & VT220_LED_COMPOSE) {
-		bits = KB_LED_COMP;
+		bits |= KB_LED_COMP;
 	}
 
 	KBSetLEDs(&kb, bits);
