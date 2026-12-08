@@ -18,20 +18,17 @@ struct drm_fb {
 	u32			fb_id;
 };
 
-WEAK union gbm_bo_handle gbm_bo_get_handle_for_plane(struct gbm_bo *bo,
-				int plane);
+WEAK union gbm_bo_handle gbm_bo_get_handle_for_plane(struct gbm_bo *bo, int plane);
 WEAK u64	gbm_bo_get_modifier(struct gbm_bo *bo);
 WEAK int	gbm_bo_get_plane_count(struct gbm_bo *bo);
 WEAK u32	gbm_bo_get_stride_for_plane(struct gbm_bo *bo, int plane);
 WEAK u32	gbm_bo_get_offset(struct gbm_bo *bo, int plane);
 
-static int add_property(DRMModeInfo* obj, drmModeAtomicReq* req, u32 obj_id,
-		const char* name, u64 value)
+static int add_property(DRMModeInfo* obj, drmModeAtomicReq* req, u32 obj_id, const char* name, u64 value)
 {
-	unsigned int i;
 	int prop_id = -1;
 
-	for(i = 0; i < obj->props->count_props; i++) {
+	for(unsigned int i = 0; i < obj->props->count_props; i++) {
 		if(!strcmp(obj->props_info[i]->name, name)) {
 			prop_id = obj->props_info[i]->prop_id;
 			break;
@@ -56,19 +53,19 @@ static int drm_atomic_commit(DRM* drm, u32 fb_id, u32 flags)
 	req = drmModeAtomicAlloc();
 
 	if(flags & DRM_MODE_ATOMIC_ALLOW_MODESET) {
-		if(add_property(&drm->connector->info, req, drm->connector_id,
-					"CRTC_ID", drm->crtc_id) < 0)
+		if(add_property(&drm->connector->info, req, drm->connector_id, "CRTC_ID", drm->crtc_id) < 0) {
 			return -1;
-		if(drmModeCreatePropertyBlob(drm->fd, drm->mode,
-					sizeof(*drm->mode), &blob_id))
+		}
+		if(drmModeCreatePropertyBlob(drm->fd, drm->mode, sizeof(*drm->mode), &blob_id)) {
 			return -1;
+		}
 
-		if(add_property(&drm->crtc->info, req, drm->crtc_id, "MODE_ID",
-					blob_id) < 0)
+		if(add_property(&drm->crtc->info, req, drm->crtc_id, "MODE_ID", blob_id) < 0) {
 			return -1;
-		if(add_property(&drm->crtc->info, req, drm->crtc_id, "ACTIVE",
-					1) < 0)
+		}
+		if(add_property(&drm->crtc->info, req, drm->crtc_id, "ACTIVE", 1) < 0) {
 			return -1;
+		}
 	}
 
 	add_property(&drm->plane->info, req, plane_id, "FB_ID", fb_id);
@@ -83,10 +80,8 @@ static int drm_atomic_commit(DRM* drm, u32 fb_id, u32 flags)
 	add_property(&drm->plane->info, req, plane_id, "CRTC_H", drm->mode->vdisplay);
 
 	if(drm->kms_in_fence_fd != -1) {
-		add_property(&drm->crtc->info, req, drm->crtc_id,
-				"OUT_FENCE_PTR", (u64) &drm->kms_out_fence_fd);
-		add_property(&drm->plane->info, req, plane_id, "IN_FENCE_FD",
-				drm->kms_in_fence_fd);
+		add_property(&drm->crtc->info, req, drm->crtc_id, "OUT_FENCE_PTR", (u64) &drm->kms_out_fence_fd);
+		add_property(&drm->plane->info, req, plane_id, "IN_FENCE_FD", drm->kms_in_fence_fd);
 	}
 
 	ret = drmModeAtomicCommit(drm->fd, req, flags, NULL);
@@ -112,42 +107,48 @@ out:
 static int get_plane_id(DRM* drm)
 {
 	drmModePlaneResPtr plane_resources;
-	u32 i, j;
 	int ret = -EINVAL;
 	bool found_primary = false;
 
 	plane_resources = drmModeGetPlaneResources(drm->fd);
 	if(!plane_resources) {
-		fprintf(stderr, "drmModeGetPlaneResources failed: %s\n",
-				strerror(errno));
+		fprintf(stderr, "drmModeGetPlaneResources failed: %s\n", strerror(errno));
 		return -1;
 	}
 
-	for(i = 0; (i < plane_resources->count_planes) && !found_primary; i++) {
+	for(u32 i = 0; (i < plane_resources->count_planes) && !found_primary; i++) {
 		u32 id = plane_resources->planes[i];
 		drmModePlanePtr plane = drmModeGetPlane(drm->fd, id);
 		if(!plane) {
-			fprintf(stderr, "drmModeGetPlane(%u) failed: %s\n", id,
-					strerror(errno));
+			fprintf(stderr, "drmModeGetPlane(%u) failed: %s\n", id, strerror(errno));
+			drmModeFreePlaneResources(plane_resources);
 			return -1;
 		}
 
 		if(plane->possible_crtcs & (1 << drm->crtc_index)) {
-			drmModeObjectPropertiesPtr props =
-				drmModeObjectGetProperties(drm->fd, id,
-						DRM_MODE_OBJECT_PLANE);
+			drmModeObjectPropertiesPtr props = drmModeObjectGetProperties(drm->fd, id, DRM_MODE_OBJECT_PLANE);
+			if(!props) {
+				fprintf(stderr, "drmModeObjectGetProperties(%u) failed: %s\n", id, strerror(errno));
+				drmModeFreePlane(plane);
+				drmModeFreePlaneResources(plane_resources);
+				return -1;
+			}
 
 			/* primary or not, this plane is good enough to use */
 			ret = id;
 
-			for(j = 0; j < props->count_props; j++) {
-				drmModePropertyPtr p = drmModeGetProperty(drm->fd,
-						props->props[j]);
+			for(u32 j = 0; j < props->count_props; j++) {
+				drmModePropertyPtr p = drmModeGetProperty(drm->fd, props->props[j]);
+				if(!p) {
+					fprintf(stderr, "drmModeGetProperty(%u) failed: %s\n", id, strerror(errno));
+					drmModeFreeObjectProperties(props);
+					drmModeFreePlane(plane);
+					drmModeFreePlaneResources(plane_resources);
+					return -1;
+				}
 
-				if(!strcmp(p->name, "type") &&
-						props->prop_values[j] == DRM_PLANE_TYPE_PRIMARY) {
-					/* found our primary plane, let's use
-					 * that */
+				if(!strcmp(p->name, "type") && props->prop_values[j] == DRM_PLANE_TYPE_PRIMARY) {
+					/* found our primary plane, let's use that */
 					found_primary = 1;
 				}
 
@@ -165,12 +166,9 @@ static int get_plane_id(DRM* drm)
 	return ret;
 }
 
-static u32 find_crtc_for_encoder(const drmModeRes* resources,
-		const drmModeEncoder* encoder)
+static u32 find_crtc_for_encoder(const drmModeRes* resources, const drmModeEncoder* encoder)
 {
-	int i;
-
-	for(i = 0; i < resources->count_crtcs; i++) {
+	for(int i = 0; i < resources->count_crtcs; i++) {
 		/* possible_crtcs is a bitmask as described here:
 		 * https://dvdhrm.wordpress.com/2012/09/13/linux-drm-mode-setting-api
 		 */
@@ -185,18 +183,14 @@ static u32 find_crtc_for_encoder(const drmModeRes* resources,
 	return -1;
 }
 
-static u32 find_crtc_for_connector(const DRM* drm, const drmModeRes* resources,
-		const drmModeConnector* connector)
+static u32 find_crtc_for_connector(const DRM* drm, const drmModeRes* resources, const drmModeConnector* connector)
 {
-	int i;
-
-	for(i = 0; i < connector->count_encoders; i++) {
+	for(int i = 0; i < connector->count_encoders; i++) {
 		const u32 encoder_id = connector->encoders[i];
 		drmModeEncoder* encoder = drmModeGetEncoder(drm->fd, encoder_id);
 
 		if(encoder) {
-			const u32 crtc_id = find_crtc_for_encoder(resources,
-					encoder);
+			const u32 crtc_id = find_crtc_for_encoder(resources, encoder);
 
 			drmModeFreeEncoder(encoder);
 			if(crtc_id != (u32) -1) {
@@ -223,18 +217,16 @@ static int get_resources(int fd, drmModeRes** resources)
 static int find_drm_device(drmModeRes** resources)
 {
 	drmDevicePtr devices[MAX_DRM_DEVICES] = { NULL };
-	int num_devices, fd = -1, i;
+	int fd = -1;
 
-	num_devices = drmGetDevices2(0, devices, MAX_DRM_DEVICES);
+	int num_devices = drmGetDevices2(0, devices, MAX_DRM_DEVICES);
 	if(num_devices < 0) {
-		fprintf(stderr, "drmGetDevices2 failed: %s\n",
-				strerror(-num_devices));
+		fprintf(stderr, "drmGetDevices2 failed: %s\n", strerror(-num_devices));
 		return -1;
 	}
 
-	for(i = 0; i < num_devices; i++) {
+	for(int i = 0; i < num_devices; i++) {
 		drmDevicePtr device = devices[i];
-		int ret;
 
 		if(!(device->available_nodes & (1 << DRM_NODE_PRIMARY))) {
 			continue;
@@ -247,7 +239,8 @@ static int find_drm_device(drmModeRes** resources)
 		if(fd < 0) {
 			continue;
 		}
-		ret = get_resources(fd, resources);
+
+		int ret = get_resources(fd, resources);
 #ifdef DEBUG
 		printf("using drm device %s\n", device->nodes[DRM_NODE_PRIMARY]);
 #endif
@@ -260,26 +253,28 @@ static int find_drm_device(drmModeRes** resources)
 
 	drmFreeDevices(devices, num_devices);
 
-	if(fd < 0)
+	if(fd < 0) {
 		fprintf(stderr, "no drm device found!\n");
+	}
 
 	return fd;
 }
 
-static int init_drm(DRM* drm, const char* device, const char* mode_str,
-		unsigned int vrefresh)
+static int init_drm(DRM* drm, const char* device, const char* mode_str, unsigned int vrefresh)
 {
 	drmModeRes* resources;
 	drmModeConnector* connector = NULL;
 	drmModeEncoder* encoder = NULL;
-	int i, ret, area;
 
 	if(device) {
 		drm->fd = open(device, O_RDWR);
-		ret = get_resources(drm->fd, &resources);
-		if(ret < 0 && errno == EOPNOTSUPP)
-			fprintf(stderr, "%s does not look like a modeset device\n",
-					device);
+		int ret = get_resources(drm->fd, &resources);
+		if(ret < 0 && errno == EOPNOTSUPP) {
+			fprintf(stderr, "%s does not look like a modeset device\n", device);
+			close(drm->fd);
+			drm->fd = -1;
+			return -1;
+		}
 	} else {
 		drm->fd = find_drm_device(&resources);
 	}
@@ -290,18 +285,15 @@ static int init_drm(DRM* drm, const char* device, const char* mode_str,
 	}
 
 	if(!resources) {
-		fprintf(stderr, "drmModeGetResources failed: %s\n",
-				strerror(errno));
+		fprintf(stderr, "drmModeGetResources failed: %s\n", strerror(errno));
 		return -1;
 	}
 
 	/* find a connected connector */
-	for(i = 0; i < resources->count_connectors; i++) {
-		connector = drmModeGetConnector(drm->fd,
-				resources->connectors[i]);
+	for(int i = 0; i < resources->count_connectors; i++) {
+		connector = drmModeGetConnector(drm->fd, resources->connectors[i]);
 		if(connector == NULL) {
-			fprintf(stderr, "drmModeGetConnector failed: %s\n",
-					strerror(errno));
+			fprintf(stderr, "drmModeGetConnector failed: %s\n", strerror(errno));
 			return -1;
 		}
 		if(connector->connection == DRM_MODE_CONNECTED) {
@@ -322,7 +314,7 @@ static int init_drm(DRM* drm, const char* device, const char* mode_str,
 
 	/* find user requested mode */
 	if(mode_str && *mode_str) {
-		for(i = 0; i < connector->count_modes; i++) {
+		for(int i = 0; i < connector->count_modes; i++) {
 			drmModeModeInfo* current_mode = &connector->modes[i];
 			if(!strcmp(current_mode->name, mode_str)) {
 				if(vrefresh == 0 || current_mode->vrefresh == vrefresh) {
@@ -331,13 +323,14 @@ static int init_drm(DRM* drm, const char* device, const char* mode_str,
 				}
 			}
 		}
-		if(!drm->mode)
+		if(!drm->mode) {
 			fprintf(stderr, "requested mode not found, using default mode!\n");
+		}
 	}
 
 	/* find preferred mode or the highest resolution mode */
 	if(!drm->mode) {
-		for(i = 0, area = 0; i < connector->count_modes; i++) {
+		for(int i = 0, area = 0; i < connector->count_modes; i++) {
 			int current_area;
 			drmModeModeInfo* current_mode = &connector->modes[i];
 			if(current_mode->type & DRM_MODE_TYPE_PREFERRED) {
@@ -345,8 +338,7 @@ static int init_drm(DRM* drm, const char* device, const char* mode_str,
 				break;
 			}
 
-			current_area = current_mode->hdisplay *
-				current_mode->vdisplay;
+			current_area = current_mode->hdisplay * current_mode->vdisplay;
 			if(current_area > area) {
 				drm->mode = current_mode;
 				area = current_area;
@@ -360,7 +352,7 @@ static int init_drm(DRM* drm, const char* device, const char* mode_str,
 	}
 
 	/* find encoder */
-	for(i = 0; i < resources->count_encoders; i++) {
+	for(int i = 0; i < resources->count_encoders; i++) {
 		encoder = drmModeGetEncoder(drm->fd, resources->encoders[i]);
 		if(!encoder) {
 			fprintf(stderr, "failed to get encoder!\n");
@@ -385,7 +377,7 @@ static int init_drm(DRM* drm, const char* device, const char* mode_str,
 		drm->crtc_id = crtc_id;
 	}
 
-	for(i = 0; i < resources->count_crtcs; i++) {
+	for(int i = 0; i < resources->count_crtcs; i++) {
 		if(resources->crtcs[i] == drm->crtc_id) {
 			drm->crtc_index = i;
 			break;
@@ -403,8 +395,7 @@ static int init_drm(DRM* drm, const char* device, const char* mode_str,
 }
 
 /* TODO: properly clean up on error to avoid leaks */
-DRM* DRMInit(const char* device, const char* mode_str,
-		unsigned int vrefresh)
+DRM* DRMInit(const char* device, const char* mode_str, unsigned int vrefresh)
 {
 	u32 plane_id;
 	int ret;
@@ -425,8 +416,7 @@ DRM* DRMInit(const char* device, const char* mode_str,
 
 	ret = drmSetClientCap(drm->fd, DRM_CLIENT_CAP_ATOMIC, 1);
 	if(ret) {
-		fprintf(stderr, "no atomic modesetting support: %s\n",
-				strerror(errno));
+		fprintf(stderr, "no atomic modesetting support: %s\n", strerror(errno));
 		return NULL;
 	}
 
@@ -463,7 +453,6 @@ DRM* DRMInit(const char* device, const char* mode_str,
 	get_resource(connector, Connector, drm->connector_id);
 
 #define get_properties(type, TYPE, id) {				       \
-		u32 i;							       \
 		drm->type->info.props = drmModeObjectGetProperties(drm->fd,    \
 				id, DRM_MODE_OBJECT_##TYPE);		       \
 		if(!drm->type->info.props) {				       \
@@ -474,7 +463,7 @@ DRM* DRMInit(const char* device, const char* mode_str,
 		}							       \
 		drm->type->info.props_info = calloc(drm->type->info.props->count_props, \
 				sizeof(*drm->type->info.props_info));	       \
-		for(i = 0; i < drm->type->info.props->count_props; i++) {      \
+		for(u32 i = 0; i < drm->type->info.props->count_props; i++) {  \
 			drm->type->info.props_info[i] = drmModeGetProperty(drm->fd, \
 					drm->type->info.props->props[i]);      \
 		}							       \
@@ -493,6 +482,7 @@ void DRMDestroy(DRM* drm)
 		unsigned int i;						       \
 		for(i = 0; i < drm->type->info.props->count_props; i++)	       \
 			drmModeFreeProperty(drm->type->info.props_info[i]);    \
+		free(drm->type->info.props_info);                              \
 		drmModeFreeObjectProperties(drm->type->info.props);	       \
 	}
 
@@ -507,10 +497,6 @@ void DRMDestroy(DRM* drm)
 	drmModeFreeCrtc(drm->crtc->crtc);
 	drmModeFreePlane(drm->plane->plane);
 
-	free(drm->plane->info.props_info);
-	free(drm->crtc->info.props_info);
-	free(drm->connector->info.props_info);
-
 	free(drm->connector);
 	free(drm->crtc);
 	free(drm->plane);
@@ -522,8 +508,7 @@ void DRMDestroy(DRM* drm)
 	free(drm);
 }
 
-static void
-drm_fb_destroy_callback(struct gbm_bo *bo, void *data)
+static void drm_fb_destroy_callback(struct gbm_bo *bo, void *data)
 {
 	int drm_fd = gbm_device_get_fd(gbm_bo_get_device(bo));
 	struct drm_fb *fb = data;
@@ -561,8 +546,7 @@ struct drm_fb* drm_fb_get_from_bo(struct gbm_bo* bo)
 	height = gbm_bo_get_height(bo);
 	format = gbm_bo_get_format(bo);
 
-	if(gbm_bo_get_handle_for_plane && gbm_bo_get_modifier &&
-			gbm_bo_get_plane_count && gbm_bo_get_stride_for_plane &&
+	if(gbm_bo_get_handle_for_plane && gbm_bo_get_modifier && gbm_bo_get_plane_count && gbm_bo_get_stride_for_plane &&
 			gbm_bo_get_offset) {
 		u64 modifiers[4] = { 0 };
 		modifiers[0] = gbm_bo_get_modifier(bo);
@@ -585,8 +569,7 @@ struct drm_fb* drm_fb_get_from_bo(struct gbm_bo* bo)
 #endif
 		}
 
-		ret = drmModeAddFB2WithModifiers(drm_fd, width, height, format,
-				handles, strides, offsets, modifiers,
+		ret = drmModeAddFB2WithModifiers(drm_fd, width, height, format, handles, strides, offsets, modifiers,
 				&fb->fb_id, flags);
 	}
 
@@ -602,8 +585,7 @@ struct drm_fb* drm_fb_get_from_bo(struct gbm_bo* bo)
 		handles[0] = gbm_bo_get_handle(bo).u32;
 		strides[0] = gbm_bo_get_stride(bo);
 
-		ret = drmModeAddFB2(drm_fd, width, height, format, handles,
-				strides, offsets, &fb->fb_id, 0);
+		ret = drmModeAddFB2(drm_fd, width, height, format, handles, strides, offsets, &fb->fb_id, 0);
 	}
 
 	if(ret) {
@@ -625,8 +607,7 @@ static EGLSyncKHR create_fence(const EGL* egl, int fd)
 		EGL_NONE
 	};
 
-	EGLSyncKHR fence = eglCreateSyncKHR(egl->display,
-			EGL_SYNC_NATIVE_FENCE_ANDROID, attrib_list);
+	EGLSyncKHR fence = eglCreateSyncKHR(egl->display, EGL_SYNC_NATIVE_FENCE_ANDROID, attrib_list);
 
 	assert(fence);
 	return fence;
