@@ -478,6 +478,10 @@ void SSHPoll(SSH* self)
 				case SSH_AUTH_DENIED:
 				case SSH_AUTH_PARTIAL: {
 					int methods = ssh_userauth_list(self->session, NULL);
+					if(methods == 0) {
+						/* if we cannot get the auth list, assume pubkey and password */
+						methods = SSH_AUTH_METHOD_PUBLICKEY | SSH_AUTH_METHOD_PASSWORD;
+					}
 					if(methods & SSH_AUTH_METHOD_PUBLICKEY) {
 #ifdef DEBUG
 						printf("[SSH] trying public key authentication\n");
@@ -507,6 +511,10 @@ void SSHPoll(SSH* self)
 			if(!self->public_key || !self->private_key) {
 				/* no keypair was provided, use next authentication method */
 				int methods = ssh_userauth_list(self->session, NULL);
+				if(methods == 0) {
+					/* if we cannot get the auth list, assume pubkey and password */
+					methods = SSH_AUTH_METHOD_PUBLICKEY | SSH_AUTH_METHOD_PASSWORD;
+				}
 				if(methods & SSH_AUTH_METHOD_PASSWORD) {
 #ifdef DEBUG
 					printf("[SSH] trying password authentication\n");
@@ -556,6 +564,10 @@ void SSHPoll(SSH* self)
 					case SSH_AUTH_DENIED:
 					case SSH_AUTH_PARTIAL: {
 						int methods = ssh_userauth_list(self->session, NULL);
+						if(methods == 0) {
+							/* if we cannot get the auth list, assume pubkey and password */
+							methods = SSH_AUTH_METHOD_PUBLICKEY | SSH_AUTH_METHOD_PASSWORD;
+						}
 						if(methods & SSH_AUTH_METHOD_PASSWORD) {
 #ifdef DEBUG
 							printf("[SSH] trying password authentication\n");
@@ -588,6 +600,10 @@ void SSHPoll(SSH* self)
 					SSHRxString(self, "Failed to decode private key (wrong passphrase?)\r\n");
 
 					int methods = ssh_userauth_list(self->session, NULL);
+					if(methods == 0) {
+						/* if we cannot get the auth list, assume pubkey and password */
+						methods = SSH_AUTH_METHOD_PUBLICKEY | SSH_AUTH_METHOD_PASSWORD;
+					}
 					if(methods & SSH_AUTH_METHOD_PASSWORD) {
 #ifdef DEBUG
 						printf("[SSH] trying password authentication\n");
@@ -631,6 +647,10 @@ void SSHPoll(SSH* self)
 					printf("[SSH] public key authentication denied\n");
 #endif
 					int methods = ssh_userauth_list(self->session, NULL);
+					if(methods == 0) {
+						/* if we cannot get the auth list, assume pubkey and password */
+						methods = SSH_AUTH_METHOD_PUBLICKEY | SSH_AUTH_METHOD_PASSWORD;
+					}
 					if(methods & SSH_AUTH_METHOD_PASSWORD) {
 #ifdef DEBUG
 						printf("[SSH] trying password authentication\n");
@@ -653,6 +673,10 @@ void SSHPoll(SSH* self)
 					SSHRxString(self, "Public key was insufficient, additional factor required\r\n");
 
 					int methods = ssh_userauth_list(self->session, NULL);
+					if(methods == 0) {
+						/* if we cannot get the auth list, assume pubkey and password */
+						methods = SSH_AUTH_METHOD_PUBLICKEY | SSH_AUTH_METHOD_PASSWORD;
+					}
 					if(methods & SSH_AUTH_METHOD_PASSWORD) {
 #ifdef DEBUG
 						printf("[SSH] trying password authentication\n");
