@@ -51,6 +51,10 @@ static int drm_atomic_commit(DRM* drm, u32 fb_id, u32 flags)
 	int ret;
 
 	req = drmModeAtomicAlloc();
+	if(!req) {
+		fprintf(stderr, "drmModeAtomicAlloc failed: %s\n", strerror(errno));
+		return -1;
+	}
 
 	if(flags & DRM_MODE_ATOMIC_ALLOW_MODESET) {
 		if(add_property(&drm->connector->info, req, drm->connector_id, "CRTC_ID", drm->crtc_id) < 0) {
