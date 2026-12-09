@@ -10,10 +10,10 @@
 
 static void KBiProcess(KB* kb, struct input_event* event);
 
-bool KBInit(KB* kb)
+void KBInit(KB* kb)
 {
 	memset(kb, 0, sizeof(KB));
-	return KBOpen(kb);
+	kb->fd = -1;
 }
 
 bool KBOpen(KB* kb)

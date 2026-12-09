@@ -39,7 +39,7 @@ static inline void KBSetUp(KB* kb, void (*cb)(KB*, int)) {
 	kb->up = cb;
 }
 
-bool KBInit(KB* kb);
+void KBInit(KB* kb);
 bool KBOpen(KB* kb);
 void KBClose(KB* kb);
 

@@ -369,6 +369,8 @@ int main(int argc, char** argv, char** envp)
 	BELLReset();
 	AIInit(BELLRender);
 
+	KBInit(&kb);
+
 	DRM* drm = DRMInit(NULL, NULL, 0);
 	if(!drm) {
 		fprintf(stderr, "Failed to initialize DRM\n");
@@ -438,7 +440,7 @@ int main(int argc, char** argv, char** envp)
 
 	VT220ShowInitScreen(&vt);
 
-	if(!KBInit(&kb)) {
+	if(!KBOpen(&kb)) {
 		printf("no keyboard found\n");
 		VT220SelfTestFail(&vt, "VT220 Keyboard Error - 4");
 	}
