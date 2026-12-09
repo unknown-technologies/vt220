@@ -19,7 +19,11 @@ decent performance, without relying on slow microcontroller emulation.
 Hardware Requirements
 ---------------------
 
+For the desktop version of the VT220 emulator:
 - Graphics card with OpenGL 3.2+
+
+For the Raspberry Pi version of the VT220 emulator:
+- GPU with OpenGL ES 3.1+
 
 
 Build Requirements
@@ -193,6 +197,11 @@ A package for ALARM is available under the name `vt220-rpi` in the separate
 using this package, you only have to enable the `vt220` service to turn the
 Raspberry Pi into a VT220 appliance.
 
+Note that the Raspberry Pi version _can_ be build for PC too: in that case, the
+PC must not run any graphics stack like X11 / Wayland because the VT220
+emulator needs direct access to the graphics hardware. This was successfully
+tested on an ArchISO live system running on a ThinkPad T14 Gen5.
+
 
 Windows Version
 ---------------
@@ -214,6 +223,18 @@ are installed, you can run the following command to build the VT220 binary:
 ```
 make -f Makefile.win32 NDEBUG=1
 ```
+
+
+Documentation
+-------------
+
+The `man` subdirectory contains manual pages for the Linux version of the VT220
+emulator as well as translations of the original VT220 Owner's Manual, VT220
+Programmer Reference Manual, and the VT220 Programmer Pocket Guide. The
+original VT220 manuals were manually translated from scans of the hardcopy
+manuals, with various spelling/grammar errors and consistency issues fixed.
+Only the pictures which cannot be represented in a man-page are missing. Many
+of the fixes are annotated as comments in the man sources.
 
 
 Screenshots
