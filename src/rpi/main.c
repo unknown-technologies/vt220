@@ -38,8 +38,7 @@ void __assert_fail(const char* assertion, const char* file, unsigned int line, c
 {
 	printf("%s:%u: %s%sAssertion `%s' failed.\n", file, line, function ? function : "", function ? ": " : "", assertion);
 
-	EGLDestroy(&egl);
-	KBClose(&kb);
+	/* whatever was open stays open here, since releasing complex resources could trigger an assert on its own */
 
 	_Exit(1);
 }
