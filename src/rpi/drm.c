@@ -58,16 +58,22 @@ static int drm_atomic_commit(DRM* drm, u32 fb_id, u32 flags)
 
 	if(flags & DRM_MODE_ATOMIC_ALLOW_MODESET) {
 		if(add_property(&drm->connector->info, req, drm->connector_id, "CRTC_ID", drm->crtc_id) < 0) {
+			drmModeAtomicFree(req);
 			return -1;
 		}
 		if(drmModeCreatePropertyBlob(drm->fd, drm->mode, sizeof(*drm->mode), &blob_id)) {
+			drmModeAtomicFree(req);
 			return -1;
 		}
 
 		if(add_property(&drm->crtc->info, req, drm->crtc_id, "MODE_ID", blob_id) < 0) {
+			drmModeDestroyPropertyBlob(drm->fd, blob_id);
+			drmModeAtomicFree(req);
 			return -1;
 		}
 		if(add_property(&drm->crtc->info, req, drm->crtc_id, "ACTIVE", 1) < 0) {
+			drmModeDestroyPropertyBlob(drm->fd, blob_id);
+			drmModeAtomicFree(req);
 			return -1;
 		}
 	}
@@ -100,6 +106,9 @@ static int drm_atomic_commit(DRM* drm, u32 fb_id, u32 flags)
 	}
 
 out:
+	if(flags & DRM_MODE_ATOMIC_ALLOW_MODESET) {
+		drmModeDestroyPropertyBlob(drm->fd, blob_id);
+	}
 	drmModeAtomicFree(req);
 
 	return ret;
