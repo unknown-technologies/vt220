@@ -741,8 +741,16 @@ void VT220SetTabstop(VT220* vt)
 
 void VT220ClearTabstop(VT220* vt)
 {
-	ASSERT(vt->cursor_x < vt->columns);
-	vt->tabstops[vt->cursor_x] = 0;
+	if(VT220IsLastColumnFlag(vt)) {
+		int tmp = vt->cursor_x;
+		VT220ClearLastColumnFlag(vt);
+		ASSERT(vt->cursor_x < vt->columns);
+		vt->tabstops[vt->cursor_x] = 0;
+		vt->cursor_x = tmp;
+	} else {
+		ASSERT(vt->cursor_x < vt->columns);
+		vt->tabstops[vt->cursor_x] = 0;
+	}
 }
 
 void VT220ClearAllTabstops(VT220* vt)
