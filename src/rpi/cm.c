@@ -82,10 +82,12 @@ bool CMInit(CM* self, VT220* vt, char** envp)
 	TTYInit(&self->tty);
 	PTYInit(&self->pty);
 	if(!TELNETInit(&self->telnet)) {
+		free(self->connections);
 		return false;
 	}
 	if(!SSHInit(&self->ssh)) {
 		TELNETDestroy(&self->telnet);
+		free(self->connections);
 		return false;
 	}
 
