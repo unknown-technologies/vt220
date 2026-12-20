@@ -24,13 +24,13 @@ static CM cm;
 
 static unsigned long current_time = 0;
 
-static volatile bool quit = false;
+static volatile sig_atomic_t quit = 0;
 
 static void sigint_handler(int signum)
 {
 	(void) signum;
 
-	quit = true;
+	quit = 1;
 }
 
 #ifdef DEBUG
