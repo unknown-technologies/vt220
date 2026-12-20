@@ -73,6 +73,7 @@ bool SSHInit(SSH* self)
 		munlock(self->input_buffer, size);
 #endif
 		free(self->input_buffer);
+		self->input_buffer = NULL;
 		return false;
 	}
 
@@ -86,16 +87,25 @@ void SSHDestroy(SSH* self)
 {
 	SSHDisconnect(self);
 #ifndef _WIN32
-	size_t size = BUFFER_SIZE;
-	int pagesize = sysconf(_SC_PAGESIZE);
-	if(size % pagesize) {
-		size += pagesize - (size % pagesize);
+	if(self->input_buffer) {
+		size_t size = BUFFER_SIZE;
+		int pagesize = sysconf(_SC_PAGESIZE);
+		if(size % pagesize) {
+			size += pagesize - (size % pagesize);
+		}
+		memset(self->input_buffer, 0, size);
+		munlock(self->input_buffer, size);
 	}
-	memset(self->input_buffer, 0, size);
-	munlock(self->input_buffer, size);
 #endif
-	free(self->rxbuf);
-	free(self->input_buffer);
+	if(self->rxbuf) {
+		free(self->rxbuf);
+		self->rxbuf = NULL;
+	}
+
+	if(self->input_buffer) {
+		free(self->input_buffer);
+		self->input_buffer = NULL;
+	}
 }
 
 void SSHConnect(SSH* self, const char* hostname, int port, const char* username)
