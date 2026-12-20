@@ -393,10 +393,10 @@ bool TELNETConnectTo(TELNET* telnet, int family, struct sockaddr* target, int ad
 
 	if(telnet->state != STATE_CONNECT) {
 		TELNETDisconnect(telnet);
+		telnet->state = 0;
 	}
 
 	/* clear complete TELNET state */
-	telnet->state = 0;
 	telnet->local_options = 0;
 	telnet->local_options_requested = 0;
 	telnet->remote_options = 0;
