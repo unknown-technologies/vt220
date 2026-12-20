@@ -16,6 +16,7 @@
 
 #ifdef USE_FORK
 #include <sys/ioctl.h>
+#include <sys/uio.h>
 #else
 #include <spawn.h>
 #endif
@@ -29,6 +30,26 @@ void PTYInit(PTY* pty)
 	pty->master = -1;
 	pty->pid = -1;
 }
+
+#ifdef USE_FORK
+static inline void PTYiChildError(const char* msg)
+{
+	const char* error = strerrordesc_np(errno);
+
+	/* this casts away the const modifier of the strings but writev treats it as const anyway */
+	const struct iovec vec[] = {
+		{ .iov_base = (void*) msg,   .iov_len = strlen(msg) },
+		{ .iov_base = (void*) ": ",  .iov_len = 2 },
+		{ .iov_base = (void*) error, .iov_len = strlen(error) },
+		{ .iov_base = (void*) "\n",  .iov_len = 1 }
+	};
+
+	/* writev is not required to be async-signal-safe but it is a syscall
+	 * on Linux and implemented in exactly the same way as write in glibc
+	 * so in practice it is async-signal-safe on Linux/glibc */
+	writev(STDERR_FILENO, vec, 4);
+}
+#endif
 
 bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 {
@@ -140,7 +161,7 @@ bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 	char** d = env;
 	for(char* const* p = envp; *p; p++) {
 		if(!strncmp(*p, "LANG=", 5)) {
-			// special handling: avoid UTF-8 languages
+			/* special handling: avoid UTF-8 languages */
 			if(strstr(*p, "UTF-8")) {
 				*(d++) = "LANG=C";
 			} else {
@@ -163,6 +184,16 @@ bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 		return false;
 	}
 #else
+	/* this must happen before fork since it is not async-signals-safe */
+	char* slave_filename = ptsname(pty->master);
+	if(!slave_filename) {
+		PTYError(pty, "ptsname");
+		free(env);
+		close(pty->master);
+		pty->master = -1;
+		return false;
+	}
+
 	pid_t pid = fork();
 	if(pid == -1) {
 		PTYError(pty, "fork");
@@ -171,79 +202,63 @@ bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 		pty->master = -1;
 		return false;
 	} else if(pid) {
-		// parent
+		/* parent */
 		pty->pid = pid;
 #ifdef DEBUG
 		printf("[PTY] child process PID is %d\n", pty->pid);
 #endif
 	} else {
-		// child
+		/* child */
 		if(setsid() == (pid_t) -1) {
-			perror("setsid");
-			fflush(stderr);
-			_Exit(1);
-		}
-
-		char* slave_filename = ptsname(pty->master);
-		if(!slave_filename) {
-			perror("ptsname");
-			fflush(stderr);
+			PTYiChildError("setsid");
 			_Exit(1);
 		}
 
 		int slave = open(slave_filename, O_RDWR | O_CLOEXEC);
 		if(slave == -1) {
-			perror("open");
-			fflush(stderr);
+			PTYiChildError("open");
 			_Exit(1);
 		}
 
 		struct termios ttyattrs;
 		if(tcgetattr(slave, &ttyattrs)) {
-			perror("tcgetattr");
-			fflush(stderr);
+			PTYiChildError("tcgetattr");
 			_Exit(1);
 		}
 
-		// make sure echo is enabled
+		/* make sure echo is enabled */
 		ttyattrs.c_lflag |= ECHO;
 
 		if(tcsetattr(slave, TCSANOW, &ttyattrs)) {
-			perror("tcsetattr");
-			fflush(stderr);
+			PTYiChildError("tcsetattr");
 			_Exit(1);
 		}
 
 		if(dup2(slave, STDIN_FILENO) == -1) {
-			perror("dup2");
-			fflush(stderr);
+			PTYiChildError("dup2");
 			_Exit(1);
 		}
 		if(dup2(slave, STDOUT_FILENO) == -1) {
-			perror("dup2");
-			fflush(stderr);
+			PTYiChildError("dup2");
 			_Exit(1);
 		}
 		if(dup2(slave, STDERR_FILENO) == -1) {
-			perror("dup2");
-			fflush(stderr);
+			PTYiChildError("dup2");
 			_Exit(1);
 		}
 
-		// make stderr the controlling terminal
+		/* make stderr the controlling terminal */
 		if(ioctl(2, TIOCSCTTY, 0) == -1) {
-			perror("ioctl");
-			fflush(stderr);
+			PTYiChildError("ioctl");
 			_Exit(1);
 		}
 
-		// close all other FDs
+		/* close all other FDs */
 		closefrom(3);
 
-		// now run the final program
+		/* now run the final program */
 		if(execve(*argv, argv, env) == -1) {
-			perror("execve");
-			fflush(stderr);
+			PTYiChildError("execve");
 			_Exit(1);
 		}
 	}
