@@ -287,33 +287,33 @@ typedef struct {
 	unsigned char	cursor_style:1;
 	unsigned char	vt100_terminal_id:2;
 
-	unsigned char	mode:4;
+	unsigned char	mode:3;
 	unsigned char	user_features:1;
 	unsigned char	character_set_mode:1;
 	unsigned char	keypad:1;
 	unsigned char	cursor_keys:1;
-
 	unsigned char	new_line:1;
+
 	unsigned char	xoff:2;
 	unsigned char	local_echo:1;
 	unsigned char	transmit:1;
 	unsigned char	keys:1;
 	unsigned char	lock:1;
 	unsigned char	auto_repeat:1;
-
 	unsigned char	keyclick:1;
+
 	unsigned char	margin_bell:1;
 	unsigned char	bell:1;
 	unsigned char	brk:1;
 	unsigned char	concealed:1;
 	unsigned char	printer_stop_bits:1;
 	unsigned char	printer_mode:2;
+	unsigned char	printer_extent:1;
 
 	unsigned char	printer_format:3;
-	unsigned char	printer_extent:1;
 	unsigned char	printer_data_type:2;
 	unsigned char	printer_terminator:1;
-	unsigned char   :1;
+	unsigned char   :2;
 
 	/* TODO: 5bit for the printer speed */
 

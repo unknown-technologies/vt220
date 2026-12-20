@@ -1485,6 +1485,7 @@ static void VT220iHardReset(VT220* vt, const VT220NVR* nvr)
 	}
 
 	switch(nvr->mode) {
+		default:
 		case VT220_MODE_VT200_MODE_7BIT_CONTROLS:
 		case VT220_MODE_VT200_MODE_8BIT_CONTROLS:
 		case VT220_MODE_VT52_MODE:
