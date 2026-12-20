@@ -840,8 +840,10 @@ void VT220ScrollDown(VT220* vt)
 		memcpy(vt->scroll_text, &vt->text[vt->margin_bottom * vt->columns], vt->columns * sizeof(VT220CELL));
 		vt->scrolling = -1;
 		vt->scroll_time = 0;
+		vt->scroll_latch = 0;
 	} else {
 		vt->scrolling = 0;
+		vt->scroll_latch = 0;
 	}
 
 	int start = vt->margin_top * vt->columns;
