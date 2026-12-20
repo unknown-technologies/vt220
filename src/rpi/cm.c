@@ -306,6 +306,10 @@ void CMOpenTTY(CM* self, const char* path)
 void CMSetVisible(CM* self, int visible)
 {
 	if(self->visible == visible) {
+		/* only perform a repaint if UI is visible */
+		if(visible) {
+			SPFRepaint(&self->spf);
+		}
 		return;
 	}
 
