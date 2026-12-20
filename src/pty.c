@@ -53,6 +53,13 @@ static inline void PTYiChildError(const char* msg)
 
 bool PTYOpen(PTY* pty, char* const* argv, char* const* envp)
 {
+	/* reset buffers */
+	pty->bufsz = 0;
+	pty->bufrd = 0;
+	pty->read_ptr = 0;
+	pty->write_ptr = 0;
+	pty->count = 0;
+
 	pty->master = posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
 	if(pty->master == -1) {
 		PTYError(pty, "posix_openpt");
