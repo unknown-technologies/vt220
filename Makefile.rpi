@@ -36,6 +36,7 @@ ASANFLG		:=
 endif
 
 CFLAGS		+=	$(OPT) -Wall -Wextra -Wformat -Werror=format-security \
+			-fstack-protector-strong -fPIE -D_FORTIFY_SOURCE=2 \
 			-std=gnu11 \
 			-ffunction-sections -fdata-sections \
 			$(INCLUDE) -DUNIX -DRPI -DUSE_SSH \
@@ -50,7 +51,8 @@ CFLAGS		+=	$(OPT) -Wall -Wextra -Wformat -Werror=format-security \
 			$(DEBUG) $(ASANFLG)
 
 LIBS		:=	-ldrm -lgbm -lEGL -lGLESv2 -lssh -lasound -lm
-LDFLAGS		+=	-Wl,-x -Wl,--gc-sections $(OPT) $(ASANFLG)
+LDFLAGS		+=	-Wl,-x -Wl,--gc-sections \
+			-pie -Wl,-z,relro,-z,now $(OPT) $(ASANFLG)
 
 CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 GLSLFILES	:=	$(foreach dir,$(GLSLSOURCES),$(notdir $(wildcard $(dir)/*.glsl)))
