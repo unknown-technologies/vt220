@@ -424,6 +424,7 @@ void VT220ProcessKeys(VT220* vt, unsigned long dt)
 				case VT220_KEY_DATA_TALK:
 				case VT220_KEY_BREAK:
 				case VT220_KEY_SHIFT:
+				case VT220_KEY_COMPOSE:
 				case CR:
 					break;
 				default:
