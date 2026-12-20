@@ -199,19 +199,23 @@ void SSHSetKey(SSH* self, enum ssh_keytypes_e type, const char* private_key, con
 
 void SSHRxString(SSH* self, const char* s)
 {
-	for(; *s; s++) {
-		self->rx(self->userdata, *s);
+	if(self->rx) {
+		for(; *s; s++) {
+			self->rx(self->userdata, *s);
+		}
 	}
 }
 
 void SSHRxUnixString(SSH* self, const char* s)
 {
-	for(; *s; s++) {
-		if(*s == '\n') {
-			self->rx(self->userdata, '\r');
-			self->rx(self->userdata, '\n');
-		} else {
-			self->rx(self->userdata, *s);
+	if(self->rx) {
+		for(; *s; s++) {
+			if(*s == '\n') {
+				self->rx(self->userdata, '\r');
+				self->rx(self->userdata, '\n');
+			} else {
+				self->rx(self->userdata, *s);
+			}
 		}
 	}
 }
