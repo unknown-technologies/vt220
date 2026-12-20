@@ -204,14 +204,20 @@ void KBUpdateLEDs(KB* kb)
 	event[0].type = EV_LED;
 	event[0].code = LED_NUML;
 	event[0].value = (kb->leds & KB_LED_COMP) ? 1 : 0;
+	event[0].input_event_sec = 0;
+	event[0].input_event_usec = 0;
 
 	event[1].type = EV_LED;
 	event[1].code = LED_CAPSL;
 	event[1].value = (kb->leds & KB_LED_LOCK) ? 1 : 0;
+	event[1].input_event_sec = 0;
+	event[1].input_event_usec = 0;
 
 	event[2].type = EV_LED;
 	event[2].code = LED_SCROLLL;
 	event[2].value = ((kb->leds & KB_LED_HOLD) || (kb->leds & KB_LED_WAIT)) ? 1 : 0;
+	event[2].input_event_sec = 0;
+	event[2].input_event_usec = 0;
 
 	ssize_t n = write(kb->fd, &event, sizeof(event));
 	if(n == -1) {
