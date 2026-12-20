@@ -366,7 +366,7 @@ void TELNETConnect(TELNET* telnet, const char* hostname, int port)
 	telnet->hints.ai_addr = NULL;
 	telnet->hints.ai_next = NULL;
 
-	telnet->lookup.ar_name = hostname;
+	telnet->lookup.ar_name = telnet->hostname;
 	telnet->lookup.ar_service = NULL;
 	telnet->lookup.ar_request = &telnet->hints;
 	telnet->lookup.ar_result = NULL;
@@ -501,7 +501,11 @@ void TELNETDisconnect(TELNET* telnet)
 {
 #ifdef USE_GETADDRINFO_A
 	if(telnet->state == STATE_RESOLVE) {
-		gai_cancel(&telnet->lookup);
+		if(gai_cancel(&telnet->lookup) == EAI_NOTCANCELED) {
+			/* wait until the request is done */
+			const struct gaicb* const lookup = { &telnet->lookup };
+			gai_suspend(&lookup, 1, NULL); /* ignore return value here */
+		}
 	}
 
 	if(telnet->hostname) {
