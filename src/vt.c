@@ -4271,7 +4271,7 @@ void VT220ProcessPrinterCharVT220(VT220* vt, unsigned char c)
 						}
 					}
 					memset(vt->print_buf, 0, sizeof(vt->print_buf));
-					vt->print_buf[0] = CSI;
+					vt->print_buf[0] = ESC;
 					vt->print_wr = 1;
 					break;
 				case CSI:
