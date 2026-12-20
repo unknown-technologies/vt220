@@ -516,6 +516,7 @@ void TELNETDisconnect(TELNET* telnet)
 	if(telnet->lookup.ar_result) {
 		freeaddrinfo(telnet->lookup.ar_result);
 		telnet->lookup.ar_result = NULL;
+		telnet->next_addr = NULL;
 	}
 #endif
 
@@ -530,6 +531,10 @@ void TELNETDisconnect(TELNET* telnet)
 #ifdef USE_GETADDRINFO_A
 void TELNETConnectNext(TELNET* telnet)
 {
+	if(telnet->next_addr == NULL) {
+		return;
+	}
+
 	/* this loop must always terminate, because next_addr is a linked list which ends with NULL */
 	while(true) {
 		struct addrinfo* addr = telnet->next_addr;
@@ -622,7 +627,7 @@ void TELNETPollConnect(TELNET* telnet)
 		if(getsockopt(telnet->socket, SOL_SOCKET, SO_ERROR, WINCAST &err, &len) == -1) {
 			int error = errno;
 #ifdef USE_GETADDRINFO_A
-			if(error == ENETUNREACH || error == EAFNOSUPPORT) {
+			if(error == ECONNREFUSED || error == ENETUNREACH || error == EAFNOSUPPORT) {
 				close(telnet->socket);
 				telnet->socket = -1;
 
@@ -635,6 +640,15 @@ void TELNETPollConnect(TELNET* telnet)
 			TELNETRxError(telnet, "connect", strerror(error));
 			return;
 		} else if(err != 0) {
+			/* this definitely fails on timeout */
+			if(err == ECONNREFUSED || err == ENETUNREACH || err == EAFNOSUPPORT) {
+				close(telnet->socket);
+				telnet->socket = -1;
+
+				TELNETConnectNext(telnet);
+				return;
+			}
+
 			TELNETDisconnect(telnet);
 			TELNETRxError(telnet, "connect", strerror(err));
 			return;
