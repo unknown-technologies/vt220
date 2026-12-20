@@ -122,6 +122,10 @@ void CMiCreateMessageBox(CM* self, const char* title, const char* message, void 
 	}
 
 	CMMessageBox* msgbox = (CMMessageBox*) SPFGetPanelUserData(panel);
+	if(!msgbox) {
+		return;
+	}
+
 	msgbox->title = title;
 	msgbox->message = message;
 	msgbox->callback = callback;
