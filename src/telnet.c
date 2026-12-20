@@ -699,7 +699,9 @@ void TELNETEnqueueTX(TELNET* telnet, unsigned char c)
 {
 	if(telnet->count >= BUFFER_SIZE) {
 		/* the TX buffer is full; drop this byte */
+#ifdef DEBUG
 		printf("[TELNET] dropping byte %02X\n", c);
+#endif
 		return;
 	}
 
@@ -746,6 +748,11 @@ int TELNETDrainTX(TELNET* telnet, int immediate)
 
 void TELNETSendRaw(TELNET* telnet, unsigned char c, int immediate)
 {
+	if(telnet->state == STATE_RESOLVE) {
+		TELNETEnqueueTX(telnet, c);
+		return;
+	}
+
 	if(telnet->socket == -1) {
 		return;
 	}
