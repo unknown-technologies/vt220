@@ -45,8 +45,13 @@ static char* get_state_path(void)
 		}
 
 		if(access(xdg_state_home, F_OK)) {
-			/* XDG_CONFIG_HOME does not exist */
+			/* XDG_STATE_HOME does not exist */
 			free(xdg_state_home);
+
+			/* TODO: this can also happen if XDG_STATE_HOME was set
+			 * to a non-existent path. In that case we might want
+			 * to retry with an XDG_STATE_HOME constructed from
+			 * HOME in the future */
 
 			/* use a dot file in $HOME instead, if $HOME is set */
 			const char* home = getenv("HOME");
