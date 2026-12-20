@@ -176,7 +176,7 @@ void CFGSaveState(const VT220NVR* nvr)
 	 * able to perform a non-atomic update. To make this work, we also set
 	 * the S_IWUSR permission so we can directly write to the file in case
 	 * it is ever necessary. */
-	int file = open(tmpfile, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+	int file = open(tmpfile, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, S_IRUSR | S_IWUSR);
 	if(file == -1) {
 		printf("[CFG] failed to open file %s: %s\n", tmpfile, strerror(errno));
 		if(tmpfile != state_path) {
