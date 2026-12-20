@@ -148,7 +148,7 @@ void CMConnectionMenuEnter(SPFPanel* self)
 		if(c >= '0' && c <= '9') {
 			/* If the number is too big already, we do nothing.
 			 * After all, it cannot be a valid connection id. */
-			if(id < cm->connections_max) {
+			if(id <= cm->connections_max) {
 				id = (id * 10) + c - '0';
 			}
 		} else {
