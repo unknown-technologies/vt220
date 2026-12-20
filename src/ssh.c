@@ -146,7 +146,9 @@ void SSHConnect(SSH* self, const char* hostname, int port, const char* username)
 void SSHDisconnect(SSH* self)
 {
 	/* make sure the input buffer is always cleared of any passphrases/passwords */
-	memset(self->input_buffer, 0, BUFFER_SIZE);
+	if(self->input_buffer) {
+		memset(self->input_buffer, 0, BUFFER_SIZE);
+	}
 
 	if(self->hostkey_hash) {
 		ssh_clean_pubkey_hash(&self->hostkey_hash);
