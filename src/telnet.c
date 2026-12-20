@@ -411,7 +411,7 @@ bool TELNETConnectTo(TELNET* telnet, int family, struct sockaddr* target, int ad
 	telnet->socket = socket(family, SOCK_STREAM, 0);
 	if(telnet->socket == -1) {
 #ifdef USE_GETADDRINFO_A
-		if(errno == ENETUNREACH || errno == EAFNOSUPPORT) {
+		if(errno == EPROTONOSUPPORT || errno == EAFNOSUPPORT) {
 			telnet->socket = -1;
 			return false;
 		}
