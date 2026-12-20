@@ -334,8 +334,7 @@ int TTYDrainTX(TTY* tty)
 			}
 
 			TTYError(tty, "write");
-			close(tty->fd);
-			tty->fd = -1;
+			TTYClose(tty);
 
 			return 0;
 		} else {
@@ -372,8 +371,7 @@ void TTYSend(TTY* tty, unsigned char c)
 		}
 
 		TTYError(tty, "write");
-		close(tty->fd);
-		tty->fd = -1;
+		TTYClose(tty);
 	}
 }
 
@@ -420,8 +418,7 @@ void TTYPoll(TTY* tty)
 	int result = poll(&fds, 1, 0);
 	if(result == -1) {
 		TTYError(tty, "poll");
-		close(tty->fd);
-		tty->fd = -1;
+		TTYClose(tty);
 	} else if(fds.revents & POLLIN) {
 		ssize_t n = read(tty->fd, tty->buf, TTY_BUFFER_SIZE);
 		if(n == -1) {
@@ -433,8 +430,11 @@ void TTYPoll(TTY* tty)
 				return;
 			}
 			TTYError(tty, "read");
-			close(tty->fd);
-			tty->fd = -1;
+			TTYClose(tty);
+		} else if(n == 0) {
+			/* EOF: close */
+			TTYRxString(tty, "\r\nTTY closed");
+			TTYClose(tty);
 		} else if(n > 0 && tty->rx) {
 			if(tty->rxe) {
 				tty->bufsz = n;
@@ -451,6 +451,43 @@ void TTYPoll(TTY* tty)
 					tty->rx(tty->userdata, tty->buf[i]);
 				}
 			}
+		}
+	} else if(fds.revents & POLLNVAL) {
+		/* our FD is no longer valid: maybe someone removed the TTY? */
+		TTYRxString(tty, "\r\nTTY disappeared");
+		TTYClose(tty);
+	} else if(fds.revents & (POLLERR | POLLHUP)) {
+		/* try to read the remaining bytes */
+		ssize_t n = read(tty->fd, tty->buf, TTY_BUFFER_SIZE);
+		if(n == -1) {
+			/* error: ignore */
+			TTYRxString(tty, "\r\nHangup");
+			TTYClose(tty);
+		} else if(n == 0) {
+			/* EOF */
+			TTYRxString(tty, "\r\nHangup");
+			TTYClose(tty);
+		} else if(n > 0 && tty->rx) {
+			/* some remaining data */
+			if(tty->rxe) {
+				tty->bufsz = n;
+				tty->bufrd = 0;
+				while(tty->bufrd < tty->bufsz) {
+					if(tty->rxe(tty->userdata)) {
+						tty->rx(tty->userdata, tty->buf[tty->bufrd++]);
+					} else {
+						break;
+					}
+				}
+			} else {
+				for(ssize_t i = 0; i < n; i++) {
+					tty->rx(tty->userdata, tty->buf[i]);
+				}
+			}
+
+			/* note: this might drop the rest of the RX buffer in case of blocking via RXE */
+			TTYRxString(tty, "\r\nHangup");
+			TTYClose(tty);
 		}
 	}
 }
