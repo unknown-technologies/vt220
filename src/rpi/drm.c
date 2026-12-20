@@ -248,7 +248,7 @@ static int find_drm_device(drmModeRes** resources)
 		/* OK, it's a primary device. If we can get the
 		 * drmModeResources, it means it's also a KMS-capable device.
 		 */
-		fd = open(device->nodes[DRM_NODE_PRIMARY], O_RDWR);
+		fd = open(device->nodes[DRM_NODE_PRIMARY], O_RDWR | O_CLOEXEC | O_NOCTTY);
 		if(fd < 0) {
 			continue;
 		}
@@ -280,7 +280,7 @@ static int init_drm(DRM* drm, const char* device, const char* mode_str, unsigned
 	drmModeEncoder* encoder = NULL;
 
 	if(device) {
-		drm->fd = open(device, O_RDWR);
+		drm->fd = open(device, O_RDWR | O_CLOEXEC | O_NOCTTY);
 		int ret = get_resources(drm->fd, &resources);
 		if(ret < 0 && errno == EOPNOTSUPP) {
 			fprintf(stderr, "%s does not look like a modeset device\n", device);

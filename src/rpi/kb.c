@@ -86,7 +86,7 @@ found:
 
 bool KBiOpen(KB* kb, const char* filename)
 {
-	kb->fd = open(filename, O_RDWR | O_NONBLOCK);
+	kb->fd = open(filename, O_RDWR | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
 	if(kb->fd < 0) {
 		printf("[KB] Failed to open input device: %s\n", strerror(errno));
 		return false;
