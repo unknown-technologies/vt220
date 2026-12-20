@@ -112,6 +112,10 @@ void SSHConnect(SSH* self, const char* hostname, int port, const char* username)
 {
 	SSHDisconnect(self);
 
+	/* reset buffer */
+	self->bufsz = 0;
+	self->bufrd = 0;
+
 	ASSERT(hostname);
 	ASSERT(self->session == NULL);
 	ASSERT(self->pty == NULL);
