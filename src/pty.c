@@ -492,6 +492,9 @@ void PTYPoll(PTY* pty)
 	/* input has priority, only when all input was processed, we care about HUP */
 	int result = poll(&fds, 1, 0);
 	if(result == -1) {
+		if(errno == EINTR) {
+			return;
+		}
 		PTYError(pty, "poll");
 		close(pty->master);
 		pty->master = -1;

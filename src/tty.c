@@ -424,6 +424,9 @@ void TTYPoll(TTY* tty)
 
 	int result = poll(&fds, 1, 0);
 	if(result == -1) {
+		if(errno == EINTR) {
+			return;
+		}
 		TTYError(tty, "poll");
 		TTYClose(tty);
 	} else if(fds.revents & POLLIN) {
