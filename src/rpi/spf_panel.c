@@ -29,7 +29,11 @@ SPFPanel* SPFCreatePanel(SPF* self, const SPFPanelDefinition* def)
 
 	SPFRepaint(self);
 
-	return panel;
+	if(panel->flags & SPF_FLAG_ACTIVE) {
+		return panel;
+	} else {
+		return NULL;
+	}
 }
 
 void SPFDestroyPanel(SPFPanel* self)
