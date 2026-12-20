@@ -553,6 +553,10 @@ struct drm_fb* drm_fb_get_from_bo(struct gbm_bo* bo)
 	}
 
 	fb = calloc(1, sizeof(struct drm_fb));
+	if(!fb) {
+		fprintf(stderr, "Failed to allocate memory\n");
+		return NULL;
+	}
 	fb->bo = bo;
 
 	width = gbm_bo_get_width(bo);
@@ -566,6 +570,7 @@ struct drm_fb* drm_fb_get_from_bo(struct gbm_bo* bo)
 		const int num_planes = gbm_bo_get_plane_count(bo);
 		if(num_planes > 4) {
 			fprintf(stderr, "Too many planes: %d\n", num_planes);
+			free(fb);
 			return NULL;
 		}
 		for(int i = 0; i < num_planes; i++) {
