@@ -177,18 +177,25 @@ bool VT220Init(VT220* vt)
 
 error_setup_line_attributes:
 	free(vt->setup.text);
+	vt->setup.text = NULL;
 error_setup_text:
 	free(vt->drcs);
+	vt->drcs = NULL;
 error_drcs:
 	free(vt->buf);
+	vt->buf = NULL;
 error_buf:
 	free(vt->tabstops);
+	vt->tabstops = NULL;
 error_tabstops:
 	free(vt->line_attributes);
+	vt->line_attributes = NULL;
 error_line_attributes:
 	free(vt->scroll_text);
+	vt->scroll_text = NULL;
 error_scroll_text:
 	free(vt->text);
+	vt->text = NULL;
 error_text:
 	return false;
 }
@@ -1764,13 +1771,28 @@ void VT220ReverseIndex(VT220* vt)
 void VT220Destroy(VT220* vt)
 {
 	free(vt->setup.line_attributes);
+	vt->setup.line_attributes = NULL;
+
 	free(vt->setup.text);
+	vt->setup.text = NULL;
+
 	free(vt->drcs);
+	vt->drcs = NULL;
+
 	free(vt->buf);
+	vt->buf = NULL;
+
 	free(vt->tabstops);
+	vt->tabstops = NULL;
+
 	free(vt->line_attributes);
+	vt->line_attributes = NULL;
+
 	free(vt->scroll_text);
+	vt->scroll_text = NULL;
+
 	free(vt->text);
+	vt->text = NULL;
 }
 
 void VT220Bell(VT220* vt)
