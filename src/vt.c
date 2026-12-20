@@ -704,7 +704,9 @@ void VT220RestoreCursor(VT220* vt)
 	vt->g[2] = vt->saved_g[2];
 	vt->g[3] = vt->saved_g[3];
 
-	VT220CheckOriginMode(vt);
+	/* NOTE: VT220CheckOriginMode(vt) is NOT called here, since it would
+	 * add the margin_top again, even though that was included in the saved
+	 * cursor already */
 }
 
 void VT220Tabstop(VT220* vt)
