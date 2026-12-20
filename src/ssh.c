@@ -57,6 +57,7 @@ bool SSHInit(SSH* self)
 	if(mlock(self->input_buffer, size) == -1) {
 		printf("[SSH] failed to lock input buffer in memory: %s\n", strerror(errno));
 	}
+	explicit_bzero(self->input_buffer, size);
 #else
 	self->input_buffer = (char*) malloc(BUFFER_SIZE);
 	if(!self->input_buffer) {
@@ -95,7 +96,7 @@ void SSHDestroy(SSH* self)
 		if(size % pagesize) {
 			size += pagesize - (size % pagesize);
 		}
-		memset(self->input_buffer, 0, size);
+		explicit_bzero(self->input_buffer, size);
 		munlock(self->input_buffer, size);
 	}
 #endif

@@ -125,8 +125,8 @@ void CMKeyGenerationMenuDestroy(SPFPanel* self)
 
 	if(this) {
 		/* first clear the passphrase from memory */
-		memset(this->passphrase_1, 0, sizeof(this->passphrase_1));
-		memset(this->passphrase_2, 0, sizeof(this->passphrase_2));
+		explicit_bzero(this->passphrase_1, sizeof(this->passphrase_1));
+		explicit_bzero(this->passphrase_2, sizeof(this->passphrase_2));
 
 		/* only then unlock the range */
 		size_t size = sizeof(CMKeyGenerationMenu);
