@@ -1065,6 +1065,9 @@ int main(int argc, char** argv, char** envp)
 		case MODE_TTY:
 			TTYClose(&tty);
 			break;
+		case MODE_PTY:
+			PTYClose(&pty);
+			break;
 #endif
 #ifdef USE_SSH
 		case MODE_SSH:
