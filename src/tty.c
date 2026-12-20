@@ -26,6 +26,13 @@ void TTYInit(TTY* tty)
 
 bool TTYOpen(TTY* tty, const char* path)
 {
+	/* reset buffers */
+	tty->count = 0;
+	tty->read_ptr = 0;
+	tty->write_ptr = 0;
+	tty->bufsz = 0;
+	tty->bufrd = 0;
+
 	tty->fd = open(path, O_RDWR | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
 	if(tty->fd == -1) {
 		TTYOpenError(tty, path, strerror(errno));
