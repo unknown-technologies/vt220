@@ -120,7 +120,7 @@ out:
 static int get_plane_id(DRM* drm)
 {
 	drmModePlaneResPtr plane_resources;
-	int ret = -EINVAL;
+	int ret = -1;
 	bool found_primary = false;
 
 	plane_resources = drmModeGetPlaneResources(drm->fd);
@@ -434,7 +434,7 @@ DRM* DRMInit(const char* device, const char* mode_str, unsigned int vrefresh)
 	}
 
 	ret = get_plane_id(drm);
-	if(!ret) {
+	if(ret < 0) {
 		fprintf(stderr, "could not find a suitable plane\n");
 		return NULL;
 	} else {
