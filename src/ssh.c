@@ -50,11 +50,13 @@ bool SSHInit(SSH* self)
 	if(size % pagesize) {
 		size += pagesize - (size % pagesize);
 	}
-	self->input_buffer = (char*) malloc(size);
+	self->input_buffer = (char*) aligned_alloc(pagesize, size);
 	if(!self->input_buffer) {
 		return false;
 	}
-	mlock(self->input_buffer, size);
+	if(mlock(self->input_buffer, size) == -1) {
+		printf("[SSH] failed to lock input buffer in memory: %s\n", strerror(errno));
+	}
 #else
 	self->input_buffer = (char*) malloc(BUFFER_SIZE);
 	if(!self->input_buffer) {

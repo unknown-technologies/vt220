@@ -72,11 +72,22 @@ end:
 
 void CMKeyGenerationMenuCreate(SPFPanel* self)
 {
-	CMKeyGenerationMenu* this = (CMKeyGenerationMenu*) malloc(sizeof(CMKeyGenerationMenu));
+	size_t size = sizeof(CMKeyGenerationMenu);
+	int pagesize = sysconf(_SC_PAGESIZE);
+	if(size % pagesize) {
+		size += pagesize - (size % pagesize);
+	}
+
+	CMKeyGenerationMenu* this = (CMKeyGenerationMenu*) aligned_alloc(pagesize, size);
 	if(!this) {
 		SPFDestroyPanel(self);
 		SPFShowError(SPFGet(self), "Cannot allocate memory for key generation panel");
 		return;
+	}
+
+	/* lock page in memory to avoid swapping the passphrase to disk */
+	if(mlock(this, size) == -1) {
+		SPFShowError(SPFGet(self), "WARNING: Passphrase memory not locked!");
 	}
 
 	memset(this, 0, sizeof(CMKeyGenerationMenu));
@@ -106,14 +117,6 @@ void CMKeyGenerationMenuCreate(SPFPanel* self)
 	SPFSetWidgets(self, this->widgets);
 
 	SPFSetPanelTitle(self, "SSH Keypair Generation");
-
-	/* lock page in memory to avoid swapping the passphrase to disk */
-	size_t size = sizeof(CMKeyGenerationMenu);
-	int pagesize = sysconf(_SC_PAGESIZE);
-	if(size % pagesize) {
-		size += pagesize - (size % pagesize);
-	}
-	mlock(this, size);
 }
 
 void CMKeyGenerationMenuDestroy(SPFPanel* self)
