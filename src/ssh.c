@@ -451,6 +451,19 @@ void SSHPoll(SSH* self)
 								self->hostkey_hash = hash;
 								self->hostkey_len = hlen;
 								break;
+							default:
+							case SSH_KNOWN_HOSTS_ERROR:
+								/* TODO: is this the correct behavior here? */
+								SSHRxString(self, "Failed to check server key. The current server key is:\r\n");
+								for(size_t i = 0; i < hlen; i++) {
+									char buf[4];
+									sprintf(buf, "%02X", hash[i]);
+									SSHRxString(self, buf);
+								}
+								SSHRxString(self, "\r\nFor security reasons, the connection will be terminated.\r\n");
+								ssh_clean_pubkey_hash(&hash);
+								SSHDisconnect(self);
+								return;
 						}
 					}
 					ssh_key_free(key);
