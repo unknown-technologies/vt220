@@ -46,8 +46,10 @@ static inline void PTYiChildError(const char* msg)
 
 	/* writev is not required to be async-signal-safe but it is a syscall
 	 * on Linux and implemented in exactly the same way as write in glibc
-	 * so in practice it is async-signal-safe on Linux/glibc */
-	writev(STDERR_FILENO, vec, 4);
+	 * so in practice it is async-signal-safe on Linux/glibc. */
+	if(writev(STDERR_FILENO, vec, 4) == -1) {
+		/* Error, but what could we do here anyway? */
+	}
 }
 #endif
 
