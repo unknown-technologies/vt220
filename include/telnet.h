@@ -12,7 +12,11 @@
 #endif
 
 typedef struct {
+#ifdef _WIN32
+	SOCKET		socket;
+#else
 	int		socket;
+#endif
 	int		connected;
 	int		state;
 
