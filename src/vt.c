@@ -875,6 +875,9 @@ void VT220SetTopBottomMargins(VT220* vt, int top, int bottom)
 	int y = vt->cursor_y;
 	if(vt->mode & DECOM) {
 		y -= vt->margin_top;
+		if(y < 0) {
+			y = 0;
+		}
 	}
 
 	vt->margin_top = top - 1;
@@ -915,6 +918,7 @@ void VT220SetTopBottomMargins(VT220* vt, int top, int bottom)
 	ASSERT(vt->margin_top >= 0 && vt->margin_top < vt->lines);
 	ASSERT(vt->margin_bottom >= 0 && vt->margin_bottom < vt->lines);
 	ASSERT(vt->margin_top < vt->margin_bottom);
+	ASSERT(vt->cursor_y >= 0 && vt->cursor_y < vt->lines);
 }
 
 void VT220EraseScreen(VT220* vt)
