@@ -131,14 +131,15 @@ void SSHConnect(SSH* self, const char* hostname, int port, const char* username)
 	}
 
 	int nodelay = 1;
-	int timeout = 10;
+	long timeout = 10;
 	int config = 0;
+	int family = SSH_ADDRESS_FAMILY_ANY;
 
 	ssh_options_set(self->session, SSH_OPTIONS_HOST, hostname);
 	ssh_options_set(self->session, SSH_OPTIONS_PORT, &port);
 	ssh_options_set(self->session, SSH_OPTIONS_USER, username);
 	ssh_options_set(self->session, SSH_OPTIONS_NODELAY, &nodelay);
-	ssh_options_set(self->session, SSH_OPTIONS_ADDRESS_FAMILY, SSH_ADDRESS_FAMILY_ANY);
+	ssh_options_set(self->session, SSH_OPTIONS_ADDRESS_FAMILY, &family);
 	ssh_options_set(self->session, SSH_OPTIONS_TIMEOUT, &timeout);
 	ssh_options_set(self->session, SSH_OPTIONS_PROCESS_CONFIG, &config);
 #ifdef DEBUG
