@@ -103,7 +103,7 @@ static void CMiKeyManagementMenuRegenerateKey(void* ptr, bool confirm)
 	CMiKeyManagementMenuGenerateKey((SPFPanel*) ptr);
 }
 
-static void CMiKeyManagementMenuSendHash(void* ptr, bool confirm)
+static void CMiKeyManagementMenuSendKey(void* ptr, bool confirm)
 {
 	if(!confirm) {
 		return;
@@ -132,8 +132,8 @@ void CMKeyManagementMenuProcess(SPFPanel* self, u16 key)
 			break;
 		case VT220_KEY_F11:
 			if(cm->ssh_key.type != CM_KEY_NONE && cm->mode != CM_MODE_NONE) {
-				CMiCreateMessageBox(cm, "Confirm", "Send public key hash into the current session (Y/N)?",
-						CMiKeyManagementMenuSendHash, cm);
+				CMiCreateMessageBox(cm, "Confirm", "Send public key into the current session (Y/N)?",
+						CMiKeyManagementMenuSendKey, cm);
 			}
 			break;
 		case VT220_KEY_F12:
