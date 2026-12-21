@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdatomic.h>
 
 #include "types.h"
 #include "bell.h"
@@ -25,7 +26,7 @@ static double phase;
 static const double alpha_on  = DT / (0.001 + DT);	/* RC = 1ms */
 static const double alpha_off = DT / (0.005 + DT);	/* RC = 5ms */
 
-static volatile unsigned int trigger;
+static volatile atomic_uint trigger;
 static double eg;
 
 void BELLReset(void)
