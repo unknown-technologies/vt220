@@ -1308,7 +1308,9 @@ void VT220ClearColumnMode(VT220* vt)
 
 void VT220SetVT52Mode(VT220* vt)
 {
-	vt->mode &= ~DECANM;
+	/* TODO: should this also reset the margins? DEC STD-070 says DECOM and
+	 * margins are undefined, so it is probably OK to reset them */
+	vt->mode &= ~(DECANM | DECOM);
 	vt->state = STATE_TEXT;
 	vt->gl = 0;
 	vt->gl_lock = 0;
