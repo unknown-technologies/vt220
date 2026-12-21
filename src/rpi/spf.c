@@ -17,6 +17,10 @@ bool SPFInit(SPF* self, VT220* vt)
 
 	self->vt = vt;
 
+	self->current_panel = -1;
+
+	self->dirty = 1;
+
 	self->screen.text = (VT220CELL*) malloc(SPF_MAX_COLUMNS * SPF_MAX_LINES * sizeof(VT220CELL));
 	if(!self->screen.text) {
 		return false;
@@ -25,15 +29,12 @@ bool SPFInit(SPF* self, VT220* vt)
 	self->screen.lineattr = malloc(SPF_MAX_LINES);
 	if(!self->screen.lineattr) {
 		free(self->screen.text);
+		self->screen.text = NULL;
 		return false;
 	}
 
 	memset(self->screen.text, 0, SPF_MAX_COLUMNS * SPF_MAX_LINES * sizeof(VT220CELL));
 	memset(self->screen.lineattr, 0, SPF_MAX_LINES);
-
-	self->current_panel = -1;
-
-	self->dirty = 1;
 
 	return true;
 }
