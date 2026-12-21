@@ -642,6 +642,7 @@ void TELNETPollConnect(TELNET* telnet)
 			return;
 		} else if(err != 0) {
 			/* this definitely fails on timeout */
+#ifdef USE_GETADDRINFO_A
 			if(err == ECONNREFUSED || err == ENETUNREACH || err == EAFNOSUPPORT) {
 				close(telnet->socket);
 				telnet->socket = -1;
@@ -649,6 +650,7 @@ void TELNETPollConnect(TELNET* telnet)
 				TELNETConnectNext(telnet);
 				return;
 			}
+#endif
 
 			TELNETDisconnect(telnet);
 			TELNETRxError(telnet, "connect", strerror(err));
