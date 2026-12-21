@@ -36,7 +36,7 @@ ASANFLG		:=
 endif
 
 CFLAGS		+=	$(OPT) -Wall -Wextra -Wformat -Werror=format-security \
-			-fstack-protector-strong -fPIE -D_FORTIFY_SOURCE=2 \
+			-fstack-protector-strong -fPIE \
 			-std=gnu11 \
 			-ffunction-sections -fdata-sections \
 			$(INCLUDE) -DUNIX -DRPI -DUSE_SSH \
